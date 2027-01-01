@@ -1,6 +1,9 @@
 import {W,H,TOP,STAGES} from './levels.mjs?v=4';
 import {clamp,HALF,STAND,CROUCH} from './engine.mjs?v=4';
+import {frameCamera} from './camera.mjs?v=4.2';
 import {paintAtmosphere,paintSurface,paintPortal} from './art.mjs?v=4';
+const touchMedia=typeof matchMedia==='function'?matchMedia('(pointer:coarse), (max-width:760px), ((max-width:1000px) and (max-height:500px))'):null;
+const portraitMedia=typeof matchMedia==='function'?matchMedia('(orientation:portrait)'):null;
 const hash=(a,b=0)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n)};
 const tint=(hex,f)=>{let v=hex.slice(1);const a=[0,2,4].map(i=>clamp(Math.round(parseInt(v.slice(i,i+2),16)*f),0,255));return 'rgb('+a.join(',')+')'};
 const poly=(c,pts,fill,stroke)=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.stroke()}};
@@ -8,7 +11,7 @@ const line=(c,x,y,x2,y2,color,w=1)=>{c.strokeStyle=color;c.lineWidth=w;c.beginPa
 function heart(c,x,y,r,fill){c.beginPath();c.moveTo(x,y+r*.9);c.bezierCurveTo(x-r*1.45,y-r*.05,x-r*.82,y-r*1.05,x,y-r*.4);c.bezierCurveTo(x+r*.82,y-r*1.05,x+r*1.45,y-r*.05,x,y+r*.9);c.fillStyle=fill;c.fill()}
 function branch(c,x,y,len,angle,width,seed,depth){const x2=x+Math.cos(angle)*len,y2=y+Math.sin(angle)*len;line(c,x,y,x2,y2,'#080610',width);if(depth>0){branch(c,x2,y2,len*.62,angle-.48-hash(seed,1)*.18,width*.55,seed+4,depth-1);branch(c,x2,y2,len*.54,angle+.56,width*.55,seed+9,depth-1)}}
 export class Renderer{
- constructor(canvas){this.canvas=canvas;this.c=canvas.getContext('2d');this.w=0;this.h=0;this.dpr=1;this.cam=-240;this.shake=0;this.particles=[];this.menuTime=0;this.rings=[];this.trails=[];this.squash=0;this.flash=0;this.flashColor='#ffffff';this.stageWave=0;this.stageColor='#c9a2fe';this.trailAt=0}
+ constructor(canvas){this.canvas=canvas;this.c=canvas.getContext('2d');this.w=0;this.h=0;this.dpr=1;this.cam=-240;this.camX=0;this.shake=0;this.particles=[];this.menuTime=0;this.rings=[];this.trails=[];this.squash=0;this.flash=0;this.flashColor='#ffffff';this.stageWave=0;this.stageColor='#c9a2fe';this.trailAt=0}
  resize(){const r=this.canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);if(this.w!==r.width||this.h!==r.height||this.dpr!==dpr){this.w=r.width;this.h=r.height;this.dpr=dpr;this.canvas.width=Math.round(this.w*dpr);this.canvas.height=Math.round(this.h*dpr)}}
  resetEffects(){this.particles=[];this.rings=[];this.trails=[];this.squash=0;this.flash=0;this.stageWave=0;this.shake=0;this.trailAt=0}
  stagePulse(i){this.stageWave=1;this.stageColor=STAGES[i].light}
@@ -35,12 +38,10 @@ export class Renderer{
   this.resize();if(!this.w||!this.h)return;const c=this.c,d=this.dpr,w=this.w,h=this.h,stage=menu?0:g.stage(),color=STAGES[stage],p=g.p;
   this.menuTime+=dt;this.squash*=Math.pow(.006,dt);this.flash*=Math.pow(.045,dt);this.stageWave*=Math.pow(.026,dt);c.setTransform(d,0,0,d,0,0);
   const sky=c.createLinearGradient(0,0,w*.2,h);sky.addColorStop(0,tint(color.bg,1.22));sky.addColorStop(.65,color.bg);sky.addColorStop(1,'#080912');c.fillStyle=sky;c.fillRect(0,0,w,h);
-  const scale=Math.min(w/W,h/475,1.55),vw=w/scale,vh=h/scale,offsetX=(w-W*scale)/2;
-  const touch=w<=760||(w<=1000&&h<=500)||(typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches);
-  const target=p.y-vh*(touch?(h<=500?.43:.40):.28);
-  if(menu)this.cam=-vh*.36;
-  else if(Math.abs(target-this.cam)>vh*2.4||reduced)this.cam=target;
-  else this.cam+=(target-this.cam)*Math.min(1,dt*7);
+  const touch=!!touchMedia?.matches,portrait=!!portraitMedia?.matches;
+  const f=frameCamera({w,h,world:W,x:p.x,y:p.y,camX:this.camX,camY:this.cam,dt,touch,portrait,menu,reduced});
+  const {scale,vw,vh,offsetX}=f;this.cam=f.camY;this.camX=f.camX;
+  if(this.canvas.dataset&&Math.floor(this.menuTime*10)!==this.diagTick){this.diagTick=Math.floor(this.menuTime*10);this.canvas.dataset.playerX=f.screenX.toFixed(1);this.canvas.dataset.playerY=f.screenY.toFixed(1);this.canvas.dataset.playerHeight=((p.crouch?CROUCH:STAND)*scale).toFixed(1);this.canvas.dataset.viewWidth=vw.toFixed(1)}
   if(reduced)this.shake=0;else this.shake*=Math.pow(.006,dt);const shake=(hash(g.t*999)-.5)*this.shake;
   const xform=(x,y)=>[x,vh-(y-this.cam)];
   c.setTransform(scale*d,0,0,scale*d,(offsetX+shake)*d,0);
@@ -94,7 +95,7 @@ export class Renderer{
    c.restore()
   }
   // Tutorial tunnel and box. Characters use foot point as the collision plane.
-  for(const b of g.world.beams)if(visible(b.y)){const [x,y]=xform(b.x,b.y+b.h);c.fillStyle='#231a31';c.fillRect(x,y,b.w,b.h);poly(c,[[x,y],[x+b.w,y],[x+b.w+27,y-12],[x+27,y-12]],'#4b385e');poly(c,[[x+b.w,y],[x+b.w+27,y-12],[x+b.w+27,y+b.h-12],[x+b.w,y+b.h]],'#191126');for(let t=15;t<b.h;t+=25)line(c,x,y+t,x+b.w,y+t,'#55445f',1);line(c,x,y+b.h,x+b.w,y+b.h,'#c7a6e1',2);c.font='13px Verdana';c.fillStyle='#c6add7';c.textAlign='center';c.fillText('S / ↓',x+b.w/2,y+b.h-13)}
+  for(const b of g.world.beams)if(visible(b.y)){const [x,y]=xform(b.x,b.y+b.h);c.fillStyle='#231a31';c.fillRect(x,y,b.w,b.h);poly(c,[[x,y],[x+b.w,y],[x+b.w+27,y-12],[x+27,y-12]],'#4b385e');poly(c,[[x+b.w,y],[x+b.w+27,y-12],[x+b.w+27,y+b.h-12],[x+b.w,y+b.h]],'#191126');for(let t=15;t<b.h;t+=25)line(c,x,y+t,x+b.w,y+t,'#55445f',1);line(c,x,y+b.h,x+b.w,y+b.h,'#c7a6e1',2);c.font='13px Verdana';c.fillStyle='#c6add7';c.textAlign='center';c.fillText(touch?(lang==='th'?'ก้ม':'CROUCH'):'S / ↓',x+b.w/2,y+b.h-13)}
   if(visible(0)){const b=g.world.crate,[x,y]=xform(b.x-b.w/2,b.h);poly(c,[[x,y],[x+b.w,y],[x+b.w+15,y-8],[x+15,y-8]],'#b08b62');poly(c,[[x+b.w,y],[x+b.w+15,y-8],[x+b.w+15,y+b.h-8],[x+b.w,y+b.h]],'#553a2b');c.fillStyle='#785238';c.fillRect(x,y,b.w,b.h);c.strokeStyle='#d6aa72';c.lineWidth=3;c.strokeRect(x+4,y+4,b.w-8,b.h-8);line(c,x+6,y+6,x+b.w-6,y+b.h-6,'#bc9066',5);line(c,x+b.w-6,y+6,x+6,y+b.h-6,'#bc9066',5)}
   for(const hzd of g.world.hazards)if(visible(hzd.y)){const [x,y]=xform(hzd.x-hzd.w/2,hzd.y+6),red=hzd.kind==='lava';
     c.fillStyle=red?'#ae302b':'#245b9a';c.fillRect(x,y,hzd.w,18);c.strokeStyle=red?'#ff9b42':'#5bddff';c.lineWidth=2;c.beginPath();for(let i=0;i<=hzd.w;i+=5){let yy=y+Math.sin(i*.09+g.t*5)*3;i===0?c.moveTo(x+i,yy):c.lineTo(x+i,yy)}c.stroke();
@@ -123,7 +124,7 @@ export class Renderer{
   }
   c.fillStyle='#08060e';c.beginPath();c.roundRect(px-13,py-bodyH-5,26,bodyH+2,11);c.fill();line(c,px-9,py-11,px-10+swing,py-2,'#08060e',9);line(c,px+9,py-11,px+10-swing,py-2,'#08060e',9);
   const headY=yy+headR-2;const faceGrad=c.createRadialGradient(px-7,headY-7,3,px,headY,headR+3);faceGrad.addColorStop(0,'#2b2236');faceGrad.addColorStop(.55,'#100c17');faceGrad.addColorStop(1,'#06050a');c.fillStyle=faceGrad;c.beginPath();c.ellipse(px,headY,headR+1,headR,0,0,Math.PI*2);c.fill();
-  c.strokeStyle='#d8cffb77';c.lineWidth=1;c.beginPath();c.ellipse(px,headY,headR+1,headR,0,Math.PI*.95,Math.PI*1.75);c.stroke();c.fillStyle='#fffef5';const eyesX=px+p.face*4,blink=reduced?1:(this.menuTime%4.3>4.12?.27:1);c.beginPath();c.ellipse(eyesX-5,headY-1,3.1,3.7*blink,-.2,0,Math.PI*2);c.ellipse(eyesX+5,headY-1,3.1,3.7*blink,.2,0,Math.PI*2);c.fill();
+  c.strokeStyle=touch&&!menu?'#e8dcfac2':'#d8cffb77';c.lineWidth=touch&&!menu?2:1;c.beginPath();c.ellipse(px,headY,headR+1,headR,0,Math.PI*.95,Math.PI*1.75);c.stroke();c.fillStyle='#fffef5';const eyesX=px+p.face*4,blink=reduced?1:(this.menuTime%4.3>4.12?.27:1);c.beginPath();c.ellipse(eyesX-5,headY-1,3.1,3.7*blink,-.2,0,Math.PI*2);c.ellipse(eyesX+5,headY-1,3.1,3.7*blink,.2,0,Math.PI*2);c.fill();
   if(!crouch){c.shadowColor='#f36685';c.shadowBlur=7;heart(c,px,py-21,5,'#dd617b');c.shadowBlur=0;heart(c,px-1,py-22.5,1.6,'#ffd6ca')}
   const armX=px+p.face*17,armY=py-ph*.43-(g.raised?20:0);line(c,px+p.face*8,py-ph*.38,armX,armY,'#090710',7);
   c.strokeStyle='#b8a67b';c.lineWidth=1.8;c.strokeRect(armX-5,armY-7,10,13);c.fillStyle=g.lamp&&g.cool<=0?'#ffdc8a':'#372c39';if(g.lamp&&g.cool<=0){c.shadowColor='#ffc35f';c.shadowBlur=g.raised?16:7}c.fillRect(armX-3,armY-5,6,9);c.shadowBlur=0;c.restore();

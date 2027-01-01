@@ -1,7 +1,7 @@
 import {InputState} from './input.mjs?v=4';
 import {Game,DT} from './engine.mjs?v=4';
 import {H,TOP,STAGES} from './levels.mjs?v=4';
-import {Renderer} from './render.mjs?v=4.1';
+import {Renderer} from './render.mjs?v=4.2';
 import {MoveAudio} from './audio.mjs?v=4';
 import {language,chooseLanguage,tr,stageDesc,stageSub,memoryText,renderLanguage} from './i18n.mjs?v=4.1';
 import {MOTTOS,runSummary,formatTime,parseChallenge,invitation,paintJourneyCard,cardBlob} from './share.mjs?v=4';
@@ -33,7 +33,8 @@ $('musicVolume').oninput=e=>{audio.settings({music:Number(e.target.value)/100});
 $('fxVolume').oninput=e=>{audio.settings({fx:Number(e.target.value)/100});$('fxVal').textContent=e.target.value+'%';persistAudio()};
 $('motionToggle').checked=reduce;$('motionToggle').onchange=e=>{reduce=e.target.checked};
 function syncScene(){audio.setScene(game.stage(),mode==='menu'||mode==='quitScreen'||(mode==='options'&&returnMode==='menu')?'menu':mode)}
-const touchMode=()=>matchMedia('(pointer:coarse), (max-width:760px), ((max-width:1000px) and (max-height:500px))').matches;
+const touchMedia=matchMedia('(pointer:coarse), (max-width:760px), ((max-width:1000px) and (max-height:500px))');
+const touchMode=()=>touchMedia.matches;
 const latchKeys=new Set(['down','raise']);
 function syncLatch(k){const b=document.querySelector('[data-key="'+k+'"]');if(!b)return;const on=inputs.sources.has('toggle:'+k);b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));const label=b.querySelector('.touch-label');if(label)label.textContent=k==='down'?(on?tr('ยืน','Stand'):tr('ก้ม','Crouch')):(on?tr('ลดไฟ','Lower'):tr('ชูไฟ','Raise'))}
 function clearLatch(k){inputs.release('toggle:'+k);syncLatch(k)}
@@ -99,11 +100,19 @@ const cueText={
 };
 function renderCue(){const pair=cueText[lastCue]?.();if(pair){set($('cueTitle'),pair[0]);set($('cueDesc'),pair[1]);$('flavorCue').dataset.kind=lastCue}}
 function cue(type){if(!cueText[type])return;lastCue=type;renderCue();$('flavorCue').hidden=false;cueTime=type==='death'?2.7:type==='overload'?2.4:1.7}
+function updateMobileNotice(){
+ const el=$('mobileNotice');if(!touchMode()||!el)return;
+ let title='',body=$('hint').textContent,kind='guide';
+ if(cueTime>0&&!$('flavorCue').hidden){title=$('cueTitle').textContent;body=$('cueDesc').textContent;kind=lastCue||'cue'}
+ else if(storyTime>0&&!$('storyToast').hidden){title=$('storyToast').querySelector('span').textContent;body=$('storyText').textContent;kind='memory'}
+ else if(flashTime>0&&!$('stageFlash').hidden){title=$('flashTitle').textContent;body=$('flashDesc').textContent;kind='stage'}
+ if(el.dataset.kind!==kind)el.dataset.kind=kind;set($('mobileNoticeTitle'),title);set($('mobileNoticeText'),body);
+}
 function updateHUD(){
  const p=game.p,i=game.stage(),st=STAGES[i],pc=Math.round(Math.max(0,p.y)/TOP*100);
  set($('stageNumber'),['I','II','III','IV','V'][i]+' / V');set($('stageName'),st.name);set($('stageThai'),stageSub(st,i));set($('heightText'),pc+'%');$('heightFill').style.width=pc+'%';set($('relicCount'),game.hearts.size+'/'+game.world.hearts.length);set($('deathText'),game.deaths+tr(' ครั้งที่เริ่มใหม่',' restarts'));set($('timeText'),fmt(game.t));$('heatFill').style.width=game.heat*100+'%';set($('lampState'),game.cool>0?tr('คูลดาวน์','COOL'):game.raised?tr('ชูไฟ','HIGH'):game.lamp?tr('เปิด','ON'):tr('ปิด','OFF'));$('lampIcon').parentElement.dataset.hot=String(game.cool>0||game.heat>.8);
  set($('hint'),qa?tr('QA REPLAY · ลำดับอินพุตทดสอบ','QA REPLAY · Recorded input sequence'):hint());
- const attrs=$('game').dataset;attrs.stage=String(i+1);attrs.x=p.x.toFixed(1);attrs.y=p.y.toFixed(1);attrs.grounded=p.ground?'yes':'no';attrs.deaths=String(game.deaths);attrs.mode=mode;attrs.lang=language();
+ updateMobileNotice();const attrs=$('game').dataset;attrs.stage=String(i+1);attrs.x=p.x.toFixed(1);attrs.y=p.y.toFixed(1);attrs.grounded=p.ground?'yes':'no';attrs.deaths=String(game.deaths);attrs.mode=mode;attrs.lang=language();
 }
 function scoreLine(r){return tr('เวลา ','Time ')+formatTime(r.seconds)+tr(' · ความทรงจำ ',' · Memories ')+r.hearts+'/'+r.total+tr(' · เริ่มใหม่ ',' · Restarts ')+r.deaths+tr(' ครั้ง','')}
 function renderInviteTarget(){
