@@ -1,5 +1,6 @@
-import {W,H,TOP,STAGES} from './levels.mjs?v=3';
-import {clamp,HALF,STAND,CROUCH} from './engine.mjs?v=3';
+import {W,H,TOP,STAGES} from './levels.mjs?v=4';
+import {clamp,HALF,STAND,CROUCH} from './engine.mjs?v=4';
+import {paintAtmosphere,paintSurface,paintPortal} from './art.mjs?v=4';
 const hash=(a,b=0)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n)};
 const tint=(hex,f)=>{let v=hex.slice(1);const a=[0,2,4].map(i=>clamp(Math.round(parseInt(v.slice(i,i+2),16)*f),0,255));return 'rgb('+a.join(',')+')'};
 const poly=(c,pts,fill,stroke)=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.stroke()}};
@@ -42,24 +43,8 @@ export class Renderer{
   if(reduced)this.shake=0;else this.shake*=Math.pow(.006,dt);const shake=(hash(g.t*999)-.5)*this.shake;
   const xform=(x,y)=>[x,vh-(y-this.cam)];
   c.setTransform(scale*d,0,0,scale*d,(offsetX+shake)*d,0);
-  // Layered silhouette landscape, reference-inspired with different ruins/trees per emotion.
-  for(let layer=0;layer<3;layer++){
-    const k=.12+layer*.23;const step=250-layer*38;const syOffset=-(this.cam*k)%step;const alpha=.12+layer*.09;
-    c.save();c.globalAlpha=alpha;c.fillStyle=layer===2?'#06070e':tint(color.stone,.62);
-    for(let n=-2;n<vh/step+3;n++){
-     const y=vh+n*step+syOffset,seed=Math.floor(this.cam*k/step)+n;
-     const bx=hash(seed,layer)*W*.28;
-     // crumbling building outlines and arch windows in Bargaining/Depression
-     if(stage===2||stage===3){
-      const y1=y-step*.75,width=115+hash(seed,7)*140;c.fillRect(bx-120,y1,width,step*.78);c.fillRect(W-bx-10,y1-30,width,step*.95);
-      c.fillStyle='#b7c4d2';for(let i=0;i<4;i++){let wx=bx-105+i*25;c.fillRect(wx,y1+32,8,15);c.fillRect(W-bx+10+i*26,y1+8,8,14)}c.fillStyle=layer===2?'#06070e':tint(color.stone,.62)
-     }else{
-      poly(c,[[bx-200,y],[bx-150,y-step],[bx-70,y-step*.7],[bx-4,y],[bx+12,y+60]],c.fillStyle);
-      poly(c,[[W-bx+190,y],[W-bx+130,y-step],[W-bx+50,y-step*.85],[W-bx-15,y],[W-bx-45,y+60]],c.fillStyle);
-      if(layer===2&&n%2===0){branch(c,bx-55,y,100,-1.25,16,seed,3);branch(c,W-bx+44,y+10,95,-1.95,14,seed+7,3)}
-     }
-    }c.restore();
-  }
+  // The environmental illustrations are cached and never affect collision geometry.
+  paintAtmosphere(c,stage,this.cam,vh,vw,menu?this.menuTime:g.t,reduced);
   // Atmosphere particles are scenery only; physics and platform coordinates never change.
   if(!reduced){c.save();for(let j=0;j<32;j++){const x=(hash(j,stage)*W+(this.menuTime*(stage===1?14:stage===4?5:2)*(j%2?1:-1)))%W;let y=(hash(j,stage+17)*vh + this.menuTime*(stage===1?-23:stage===3?19:-5) + this.cam*.12)%vh;if(y<0)y+=vh;const rad=.7+hash(j,7)*1.4;c.globalAlpha=.12+hash(j,9)*.22;c.fillStyle=stage===1?'#ffb166':stage===4?'#dce29b':color.light;c.beginPath();c.arc((x+W)%W,y,rad,0,Math.PI*2);c.fill()}c.restore()}
   c.fillStyle='#04040c55';c.fillRect(-500,0,531,vh);c.fillRect(W-31,0,540,vh);
@@ -87,7 +72,7 @@ export class Renderer{
    if(!visible(a.y)||a.brokenUntil>g.t)continue;
    const s=STAGES[a.stage],dist=Math.hypot(p.x-a.x,p.y-a.y),lit=g.lamp&&g.cool<=0;
    if(a.kind==='hidden'&&(!lit||(a.requiresRaise&&!g.raised)||dist>(g.raised?410:250)))continue;
-   let [x,y]=xform(a.x-a.w/2,a.y),kind=a.kind,disclosed=kind==='fake'&&lit&&dist<(g.raised?385:114),shade=kind==='fake'?(disclosed?'#9c4b80':s.stone):kind==='break'?'#653085':kind==='moving'?'#4084a3':kind==='hidden'?'#735e9b':s.stone;
+   let [x,y]=xform(a.x-a.w/2,a.y),kind=a.kind,disclosed=kind==='fake'&&lit&&dist<(g.raised?385:114),shade=kind==='fake'?(disclosed?'#9c4b80':s.stone):kind==='break'?(a.stage===1?'#8e414e':'#5b4c72'):kind==='moving'?'#4084a3':kind==='hidden'?'#735e9b':s.stone;
    if(kind==='moving'){c.save();c.setLineDash([9,9]);line(c,a.baseX-a.dx-a.w/2,y+1,a.baseX+a.dx+a.w/2,y+1,'#8adef296',2);c.restore()}
    const shape=a.shape||'ledge',depth=24+(a.w%24)*.3,th=shape==='terrace'?33:shape==='stair'?28:shape==='altar'?29:shape==='ruin'?26:shape==='shard'?20:shape==='rail'?18:15;
    const alpha=kind==='fake'?(disclosed?.65:.88):1;c.save();c.globalAlpha=alpha;
@@ -100,9 +85,10 @@ export class Renderer{
    poly(c,[[x,y],[x+a.w,y],[x+a.w+depth,y-depth*.45],[x+depth,y-depth*.45]],tint(shade,1.54),tint(shade,1.83));
    poly(c,[[x+a.w,y],[x+a.w+depth,y-depth*.45],[x+a.w+depth,y+th-depth*.45],[x+a.w,y+th+3]],tint(shade,.60));
    const gr=c.createLinearGradient(x,y,x,y+th);gr.addColorStop(0,tint(shade,1.13));gr.addColorStop(1,tint(shade,.65));c.fillStyle=gr;c.fillRect(x,y,a.w,th);
-   line(c,x+1,y,x+a.w-1,y,kind==='moving'?'#8adeff':kind==='fake'?(disclosed?'#f68fc3':'#b8a9bf8c'):kind==='break'?'#c77aff':s.light+'ab',2);
-   for(let i=0;i<Math.floor(a.w/25);i++){const seed=hash(i,a.y),lx=x+7+i*25;c.fillStyle=tint(shade,.58);c.fillRect(lx,y+4+seed*4,7+seed*8,4+seed*9)}
-   if(kind==='break'){c.strokeStyle='#e1a2ffb0';c.lineWidth=1.5;for(let i=1;i<4;i++){let cx=x+a.w*i/4;c.beginPath();c.moveTo(cx,y-4);c.lineTo(cx+6,y+4);c.lineTo(cx-2,y+8);c.lineTo(cx+8,y+th);c.stroke()}if(a.contact>0){c.fillStyle='rgba(235,170,255,'+Math.min(.5,a.contact*.55)+')';c.fillRect(x,y,a.w,th)}}
+   line(c,x+1,y,x+a.w-1,y,kind==='moving'?'#8adeff':kind==='fake'?(disclosed?'#f68fc3':'#b8a9bf8c'):kind==='break'?(a.stage===1?'#ffc08a':'#c9a8e6'):s.light+'ab',2);
+   paintSurface(c,x,y,a.w,th,depth,a.stage,kind,a.y,disclosed,g.t,reduced);
+   if(p.ground===a){line(c,x+2,y,x+a.w-2,y,s.light+'ff',2.5)}
+   if(kind==='break'){c.strokeStyle=a.stage===1?'#ffc08ab0':'#d5b8ebb0';c.lineWidth=1.5;for(let i=1;i<4;i++){let cx=x+a.w*i/4;c.beginPath();c.moveTo(cx,y-4);c.lineTo(cx+6,y+4);c.lineTo(cx-2,y+8);c.lineTo(cx+8,y+th);c.stroke()}if(a.contact>0){c.fillStyle=(a.stage===1?'rgba(255,150,95,':'rgba(235,170,255,')+Math.min(.5,a.contact*.55)+')';c.fillRect(x,y,a.w,th)}}
    if(kind==='fake'&&disclosed){line(c,x+3,y+th+3,x+a.w-3,y+th+3,'#ff84c6ba',1);c.save();c.setLineDash([5,7]);line(c,x+4,y+4,x+a.w-4,y+4,'#ffc6e7',1);c.restore()}
    c.restore()
   }
@@ -118,7 +104,7 @@ export class Renderer{
   for(const sl of g.world.slimes)if(visible(sl.y)){const [x,y]=xform(sl.x,sl.y),bob=Math.sin(g.t*5+sl.stage)*2;c.fillStyle=sl.stage===1?'#b7455c':'#78617e';c.beginPath();c.ellipse(x,y-10-bob,24,14+bob,0,0,Math.PI*2);c.fill();c.fillStyle='#fff5d6';c.fillRect(x-8,y-13,5,6);c.fillRect(x+5,y-13,5,6);c.fillStyle='#180d1d';c.fillRect(x-6,y-11,3,3);c.fillRect(x+7,y-11,3,3)}
   if(g.raised&&g.lamp&&g.cool<=0){for(const a of g.world.platforms)if(a.kind==='hidden'&&visible(a.y)&&Math.hypot(p.x-a.x,p.y-a.y)<410){const [x,y]=xform(a.x,a.y+36);c.fillStyle='#ffe1a0';c.font='13px Thai, Verdana';c.textAlign='center';c.fillText(a.stage===3?(lang==='th'?'แสงเผยทางที่เราเคยมองไม่เห็น':'Light reveals the unseen path'):(lang==='th'?'บางสิ่งซ่อนอยู่ในความมืด':'Something waits in the darkness'),x,y)}}
   for(const hrt of g.world.hearts)if(!g.hearts.has(hrt.id)&&visible(hrt.y)){const [x,y]=xform(hrt.x,hrt.y+Math.sin(g.t*3+hrt.x)*4);c.shadowColor='#ff6b8e';c.shadowBlur=16;heart(c,x,y,10,'#f48b9e');c.shadowBlur=0;line(c,x-7,y+18,x+7,y+18,'#ffc4d687',1)}
-  if(visible(TOP)){const [x,y]=xform(450,TOP);const glow=c.createRadialGradient(x,y-47,10,x,y-45,110);glow.addColorStop(0,'#ffffdcaa');glow.addColorStop(1,'#ffffdc00');c.fillStyle=glow;c.fillRect(x-120,y-150,240,220);c.beginPath();c.arc(x,y-60,31,Math.PI,0);c.lineTo(x+31,y);c.lineTo(x-31,y);c.closePath();c.fillStyle='#fffdea';c.fill();c.strokeStyle='#aabb7b';c.lineWidth=3;c.stroke()}
+  if(visible(TOP)){const [x,y]=xform(450,TOP);paintPortal(c,x,y,g.t,reduced)}
   // Main character: small dark 3D-styled silhouette, luminous eyes and red heart.
   let [px,py]=xform(p.x,p.y);const crouch=p.crouch,ph=crouch?CROUCH:STAND,walk=!reduced&&p.ground&&Math.abs(p.vx)>1,swing=walk?Math.sin(g.t*15)*7:0;
   if(!reduced&&!p.ground&&Math.abs(p.vx)>20&&this.menuTime-this.trailAt>.065){this.trailAt=this.menuTime;this.trails.push({x:p.x,y:p.y,life:.24});if(this.trails.length>8)this.trails.shift()}
@@ -127,19 +113,26 @@ export class Renderer{
   if(g.lamp&&g.cool<=0){const radius=g.raised?175:90,ly=py-ph*.46,lx=px+p.face*20;const glow=c.createRadialGradient(lx,ly,3,lx,ly,radius);glow.addColorStop(0,g.raised?'#ffd49c55':'#f5d19e3d');glow.addColorStop(1,'#ffcf9500');c.fillStyle=glow;c.fillRect(lx-radius,ly-radius,radius*2,radius*2)}
   c.save();c.translate(px,py);const airborne=!p.ground?clamp(Math.abs(p.vy)/820,0,1)*.085:0;const deform=reduced?0:(this.squash-airborne);const idle=!reduced&&p.ground&&!walk?Math.sin(this.menuTime*2.4)*.013:0;c.scale(1+deform*.85,1-deform+idle);c.translate(-px,-py);
   const yy=py-ph,bodyH=crouch?15:29,headR=crouch?12:15;
+  // A torn crimson scarf gives the silhouette a recognisable profile without changing its hitbox.
+  if(!crouch){
+   const tail=px-p.face*(18+Math.min(15,Math.abs(p.vx)*.035)),wave=reduced?0:Math.sin(this.menuTime*8)*3;
+   c.beginPath();c.moveTo(px-p.face*5,yy+27);c.quadraticCurveTo(px-p.face*19,yy+24,tail,yy+30+wave);
+   c.lineTo(tail-p.face*9,yy+39+wave);c.quadraticCurveTo(px-p.face*17,yy+36,px-p.face*4,yy+32);c.closePath();
+   c.fillStyle='#833b51';c.fill();line(c,tail-p.face*7,yy+39+wave,tail-p.face*2,yy+33+wave,'#e28a83aa',1)
+  }
   c.fillStyle='#08060e';c.beginPath();c.roundRect(px-13,py-bodyH-5,26,bodyH+2,11);c.fill();line(c,px-9,py-11,px-10+swing,py-2,'#08060e',9);line(c,px+9,py-11,px+10-swing,py-2,'#08060e',9);
   const headY=yy+headR-2;const faceGrad=c.createRadialGradient(px-7,headY-7,3,px,headY,headR+3);faceGrad.addColorStop(0,'#2b2236');faceGrad.addColorStop(.55,'#100c17');faceGrad.addColorStop(1,'#06050a');c.fillStyle=faceGrad;c.beginPath();c.ellipse(px,headY,headR+1,headR,0,0,Math.PI*2);c.fill();
   c.strokeStyle='#d8cffb77';c.lineWidth=1;c.beginPath();c.ellipse(px,headY,headR+1,headR,0,Math.PI*.95,Math.PI*1.75);c.stroke();c.fillStyle='#fffef5';const eyesX=px+p.face*4,blink=reduced?1:(this.menuTime%4.3>4.12?.27:1);c.beginPath();c.ellipse(eyesX-5,headY-1,3.1,3.7*blink,-.2,0,Math.PI*2);c.ellipse(eyesX+5,headY-1,3.1,3.7*blink,.2,0,Math.PI*2);c.fill();
-  if(!crouch)heart(c,px,py-21,5,'#a82950');
+  if(!crouch){c.shadowColor='#f36685';c.shadowBlur=7;heart(c,px,py-21,5,'#dd617b');c.shadowBlur=0;heart(c,px-1,py-22.5,1.6,'#ffd6ca')}
   const armX=px+p.face*17,armY=py-ph*.43-(g.raised?20:0);line(c,px+p.face*8,py-ph*.38,armX,armY,'#090710',7);
   c.strokeStyle='#b8a67b';c.lineWidth=1.8;c.strokeRect(armX-5,armY-7,10,13);c.fillStyle=g.lamp&&g.cool<=0?'#ffdc8a':'#372c39';if(g.lamp&&g.cool<=0){c.shadowColor='#ffc35f';c.shadowBlur=g.raised?16:7}c.fillRect(armX-3,armY-5,6,9);c.shadowBlur=0;c.restore();
   if(g.raised&&g.lamp&&g.cool<=0&&!reduced){const r=104+Math.sin(this.menuTime*6)*5;const gx=px+p.face*17,gy=py-ph*.43-20;const glow=c.createRadialGradient(gx,gy,3,gx,gy,r);glow.addColorStop(0,'#ffe4ab45');glow.addColorStop(1,'#ffe4ab00');c.fillStyle=glow;c.fillRect(gx-r,gy-r,r*2,r*2);c.strokeStyle='#f7d78838';c.lineWidth=1.3;c.beginPath();c.arc(gx,gy,r*.65,0,Math.PI*2);c.stroke()}
   // Darkest biome uses readable light falloff without hiding UI.
-  if(!menu&&(stage===0||stage===3)){const rr=g.lamp&&g.cool<=0?(g.raised?430:280):110;const fog=c.createRadialGradient(px,py-ph/2,rr*.15,px,py-ph/2,rr*1.65);fog.addColorStop(0,'#07051000');fog.addColorStop(.7,stage===3?'#08071238':'#08071218');fog.addColorStop(1,stage===3?'#05050ccc':'#05050c77');c.fillStyle=fog;c.fillRect(-300,0,W+600,vh)}
+  if(!menu&&(stage===0||stage===3)){const rr=g.lamp&&g.cool<=0?(g.raised?430:280):110;const fog=c.createRadialGradient(px,py-ph/2,rr*.15,px,py-ph/2,rr*1.65);fog.addColorStop(0,'#07051000');fog.addColorStop(.7,stage===3?'#08071238':'#08071218');fog.addColorStop(1,stage===3?'#05050ca3':'#05050c77');c.fillStyle=fog;c.fillRect(-300,0,W+600,vh)}
   if(!reduced){
    this.particles=this.particles.filter(a=>a.life>0);for(const a of this.particles){a.life-=dt;a.x+=a.vx*dt;a.y+=a.vy*dt;a.vy-=250*dt;const [x,y]=xform(a.x,a.y);c.globalAlpha=clamp(a.life/a.max,0,1);c.fillStyle=a.color;if(a.kind==='heart')heart(c,x,y,a.size*.7,a.color);else if(a.kind==='shard'){poly(c,[[x,y-a.size],[x+a.size,y+2],[x-a.size/2,y+a.size]],a.color)}else{c.beginPath();c.arc(x,y,a.size*.6,0,Math.PI*2);c.fill()}}c.globalAlpha=1;
    this.rings=this.rings.filter(a=>a.life>0);for(const a of this.rings){a.life-=dt;const [x,y]=xform(a.x,a.y);c.globalAlpha=clamp(a.life/a.max,0,1)*.65;c.strokeStyle=a.color;c.lineWidth=1.6;c.beginPath();c.ellipse(x,y,a.r+(1-a.life/a.max)*68,(a.r+(1-a.life/a.max)*68)*.43,0,0,Math.PI*2);c.stroke()}c.globalAlpha=1;
   }else {this.particles=[];this.rings=[];this.trails=[]}
-  c.setTransform(d,0,0,d,0,0);const v=c.createRadialGradient(w*.5,h*.42,Math.min(w,h)*.19,w*.5,h*.52,Math.max(w,h)*.7);v.addColorStop(0,'#0000');v.addColorStop(1,'#050309a8');c.fillStyle=v;c.fillRect(0,0,w,h);if(!reduced&&this.stageWave>.02){c.save();c.globalAlpha=this.stageWave*.12;c.fillStyle=this.stageColor;c.fillRect(0,0,w,h);c.restore()}if(!reduced&&this.flash>.02){c.save();c.globalAlpha=Math.min(.19,this.flash*.17);c.fillStyle=this.flashColor;c.fillRect(0,0,w,h);c.restore()}
+  c.setTransform(d,0,0,d,0,0);const v=c.createRadialGradient(w*.5,h*.42,Math.min(w,h)*.19,w*.5,h*.52,Math.max(w,h)*.7);v.addColorStop(0,'#0000');v.addColorStop(1,'#05030988');c.fillStyle=v;c.fillRect(0,0,w,h);if(!reduced&&this.stageWave>.02){c.save();c.globalAlpha=this.stageWave*.12;c.fillStyle=this.stageColor;c.fillRect(0,0,w,h);c.restore()}if(!reduced&&this.flash>.02){c.save();c.globalAlpha=Math.min(.19,this.flash*.17);c.fillStyle=this.flashColor;c.fillRect(0,0,w,h);c.restore()}
  }
 }

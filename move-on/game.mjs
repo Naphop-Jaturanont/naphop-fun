@@ -1,15 +1,19 @@
-import {Game,DT} from './engine.mjs?v=3';
-import {H,TOP,STAGES} from './levels.mjs?v=3';
-import {Renderer} from './render.mjs?v=3';
-import {MoveAudio} from './audio.mjs?v=3';
-import {language,chooseLanguage,tr,stageDesc,stageSub,memoryText,renderLanguage} from './i18n.mjs?v=3';
+import {InputState} from './input.mjs?v=4';
+import {Game,DT} from './engine.mjs?v=4';
+import {H,TOP,STAGES} from './levels.mjs?v=4';
+import {Renderer} from './render.mjs?v=4';
+import {MoveAudio} from './audio.mjs?v=4';
+import {language,chooseLanguage,tr,stageDesc,stageSub,memoryText,renderLanguage} from './i18n.mjs?v=4';
+import {MOTTOS,runSummary,formatTime,parseChallenge,invitation,paintJourneyCard,cardBlob} from './share.mjs?v=4';
 const $=id=>document.getElementById(id),canvas=$('scene'),renderer=new Renderer(canvas),audio=new MoveAudio();
 const qa=new URLSearchParams(location.search).get('replay')==='1',qaSpeed=new URLSearchParams(location.search).get('speed')==='1'?1:4,publicMap=document.body.dataset.mapSource==='playable';
 let mapSource=false,mapIndex=0;
+const sharedTarget=qa?null:parseChallenge(location.search);
+let cardEpoch=0,keepsakeBlob=null,lastRun=null;
 let game=new Game(),mode='menu',returnMode='menu',last=performance.now(),acc=0,flashTime=0,storyTime=0,cueTime=0,lastStage=-1,footAt=0,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,lastStory=null,lastCue=null,recorded=null,ri=0,rr=0,lastBlocked=-10;
 let saved={};try{saved=JSON.parse(localStorage.getItem('move-on.audio')||'{}')||{}}catch{}
 audio.settings({music:Number.isFinite(saved.music)?saved.music:.62,fx:Number.isFinite(saved.fx)?saved.fx:.82,muted:qa?true:!!saved.muted});
-const keys=new Set(),pulse=new Set(),keymap={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ArrowUp:'jump',KeyS:'down',ArrowDown:'down',KeyF:'lamp',ShiftLeft:'raise',ShiftRight:'raise',KeyQ:'raise',KeyE:'interact'};
+const inputs=new InputState(),keymap={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ArrowUp:'jump',KeyS:'down',ArrowDown:'down',KeyF:'lamp',ShiftLeft:'raise',ShiftRight:'raise',KeyQ:'raise',KeyE:'interact'};
 const set=(el,v)=>{if(el.textContent!==String(v))el.textContent=String(v)};
 function persistAudio(){if(qa)return;try{localStorage.setItem('move-on.audio',JSON.stringify({music:audio.musicLevel,fx:audio.fxLevel,muted:audio.muted}))}catch{}}
 function syncAudio(){
@@ -29,11 +33,11 @@ $('musicVolume').oninput=e=>{audio.settings({music:Number(e.target.value)/100});
 $('fxVolume').oninput=e=>{audio.settings({fx:Number(e.target.value)/100});$('fxVal').textContent=e.target.value+'%';persistAudio()};
 $('motionToggle').checked=reduce;$('motionToggle').onchange=e=>{reduce=e.target.checked};
 function syncScene(){audio.setScene(game.stage(),mode==='menu'||mode==='quitScreen'||(mode==='options'&&returnMode==='menu')?'menu':mode)}
-function show(m){mode=m;for(const id of ['menu','pause','options','journal','maps','ending','quitScreen'])$(id).hidden=m!==id;$('hud').hidden=m==='menu'||m==='quitScreen'||m==='ending'||(m==='options'&&returnMode==='menu');keys.clear();pulse.clear();document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('active'));acc=0;$('game').dataset.mode=mode;syncScene();if(m==='playing')canvas.focus({preventScroll:true})}
+function show(m){mode=m;for(const id of ['menu','pause','options','journal','maps','ending','quitScreen'])$(id).hidden=m!==id;$('hud').hidden=m==='menu'||m==='quitScreen'||m==='ending'||(m==='options'&&returnMode==='menu');inputs.clear();document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('active'));acc=0;$('game').dataset.mode=mode;syncScene();if(m==='playing')canvas.focus({preventScroll:true})}
 async function start(){
  if(!audio.muted){await audio.unlock();syncAudio()}
- if(qa&&!recorded){try{const r=await fetch('replay.json?v=3');if(!r.ok)throw Error('missing');recorded=await r.json()}catch{document.querySelector('.subtitle').textContent=tr('ไม่พบข้อมูล Replay','Replay unavailable');return}}
- ri=0;rr=0;game=new Game();renderer.resetEffects();renderer.cam=-250;lastStage=-1;lastStory=null;lastCue=null;storyTime=0;flashTime=0;cueTime=0;footAt=0;lastBlocked=-10;$('storyToast').hidden=true;$('stageFlash').hidden=true;$('flavorCue').hidden=true;
+ if(qa&&!recorded){try{const r=await fetch('replay.json?v=4');if(!r.ok)throw Error('missing');recorded=await r.json()}catch{document.querySelector('.subtitle').textContent=tr('ไม่พบข้อมูล Replay','Replay unavailable');return}}
+ ri=0;rr=0;game=new Game();cardEpoch++;keepsakeBlob=null;lastRun=null;$('challengeShare').checked=false;renderer.resetEffects();renderer.cam=-250;lastStage=-1;lastStory=null;lastCue=null;storyTime=0;flashTime=0;cueTime=0;footAt=0;lastBlocked=-10;$('storyToast').hidden=true;$('stageFlash').hidden=true;$('flavorCue').hidden=true;
  show('playing');stageFlash(0);updateHUD()
 }
 function stageFlash(i){if(lastStage===i)return;if(lastStage>=0){$('flavorCue').hidden=true;cueTime=0;lastCue=null;$('storyToast').hidden=true;storyTime=0;lastStory=null}lastStage=i;const s=STAGES[i];document.documentElement.style.setProperty('--accent',s.light);$('flashNum').textContent=['I','II','III','IV','V'][i]+' / V';$('flashTitle').textContent=s.name;$('flashDesc').textContent=stageDesc(s,i);$('stageFlash').hidden=false;flashTime=1.75;renderer.stagePulse(i);audio.setScene(i,'playing')}
@@ -45,24 +49,24 @@ $('restartBtn').onclick=()=>{if(confirm(tr('เริ่มจากชั้น
 $('playAgain').onclick=start;$('endingMenu').onclick=backToMenu;
 function fillJournal(){const list=$('journalList');list.replaceChildren();for(const h of game.world.hearts){const card=document.createElement('article');card.className='memory';const small=document.createElement('small');small.textContent=STAGES[h.stage].name+' · '+(game.hearts.has(h.id)?'♥':tr('◇ ยังไม่พบ','◇ Undiscovered'));const p=document.createElement('p');p.textContent=game.hearts.has(h.id)?memoryText(h):tr('ความทรงจำที่ยังไม่ได้ค้นพบ','A memory waiting to be discovered');card.append(small,p);list.append(card)}}
 $('journalBtn').onclick=()=>{if(mode!=='playing')return;fillJournal();show('journal')};$('closeJournal').onclick=()=>show('playing');
-function chooseMap(i){mapIndex=i;const source=!publicMap&&mapSource;const folder=publicMap||source?'maps/':'playable/';$('mapImage').src=folder+STAGES[i].id+'.png?v=3';$('mapImage').alt=tr('แผนที่ด่าน ','Stage map ')+STAGES[i].name;$('mapMode').hidden=publicMap;$('mapActualBtn').classList.toggle('active',!source);$('mapSourceBtn').classList.toggle('active',source);renderLanguage({qa,publicMap:!source});document.querySelectorAll('#mapTabs button').forEach((b,j)=>{b.classList.toggle('active',j===i);b.setAttribute('aria-pressed',j===i)})}
+function chooseMap(i){mapIndex=i;const source=!publicMap&&mapSource;const folder=publicMap||source?'maps/':'playable/';$('mapImage').src=folder+STAGES[i].id+'.png?v=4';$('mapImage').alt=tr('แผนที่ด่าน ','Stage map ')+STAGES[i].name;$('mapMode').hidden=publicMap;$('mapActualBtn').classList.toggle('active',!source);$('mapSourceBtn').classList.toggle('active',source);renderLanguage({qa,publicMap:!source});document.querySelectorAll('#mapTabs button').forEach((b,j)=>{b.classList.toggle('active',j===i);b.setAttribute('aria-pressed',j===i)})}
 $('mapActualBtn').onclick=()=>{mapSource=false;chooseMap(mapIndex)};$('mapSourceBtn').onclick=()=>{mapSource=true;chooseMap(mapIndex)};
 STAGES.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>chooseMap(i);$('mapTabs').append(b)});
 $('mapBtn').onclick=()=>{chooseMap(game.stage());show('maps')};$('closeMaps').onclick=()=>show('pause');
-function setLang(value){chooseLanguage(value);renderLanguage({qa,publicMap:publicMap||!mapSource});syncAudio();if(lastStage>=0)$('flashDesc').textContent=stageDesc(STAGES[lastStage],lastStage);if(lastStory)renderStory();if(lastCue)renderCue();if(mode==='journal')fillJournal();if(mode==='ending')renderEnding();updateHUD()}
-for(const id of ['langBtnHud','langBtnMenu'])$(id).onclick=()=>setLang(language()==='th'?'en':'th');
+function setLang(value){chooseLanguage(value);renderLanguage({qa,publicMap:publicMap||!mapSource});syncAudio();if(lastStage>=0)$('flashDesc').textContent=stageDesc(STAGES[lastStage],lastStage);if(lastStory)renderStory();if(lastCue)renderCue();if(mode==='journal')fillJournal();if(mode==='ending')renderEnding();renderInviteTarget();updateHUD()}
+for(const id of ['langBtnHud','langBtnMenu','langBtnEnd'])$(id).onclick=()=>setLang(language()==='th'?'en':'th');
 $('langSelect').onchange=e=>setLang(e.target.value);
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape'){e.preventDefault();if(e.repeat)return;if(mode==='playing')pause();else if(mode==='pause'||mode==='journal')show('playing');else if(mode==='options')show(returnMode);else if(mode==='maps')show('pause');return}
- const k=keymap[e.code];if(!k||mode!=='playing'||qa)return;e.preventDefault();if(!keys.has(k))pulse.add(k);keys.add(k)
+ const k=keymap[e.code];if(!k||mode!=='playing'||qa)return;e.preventDefault();inputs.press('key:'+e.code,k)
 });
-window.addEventListener('keyup',e=>{const k=keymap[e.code];if(k){keys.delete(k);if(mode==='playing')e.preventDefault()}});
-window.addEventListener('blur',()=>{keys.clear();pulse.clear();if(mode==='playing')pause()});
+window.addEventListener('keyup',e=>{const k=keymap[e.code];if(k){inputs.release('key:'+e.code);if(mode==='playing')e.preventDefault()}});
+window.addEventListener('blur',()=>{inputs.clear();if(mode==='playing')pause()});
 document.addEventListener('visibilitychange',()=>{audio.setHidden(document.hidden);if(document.hidden&&mode==='playing')pause()});
 for(const b of document.querySelectorAll('[data-key]')){
  const k=b.dataset.key;
- const on=e=>{if(mode!=='playing'||qa)return;e.preventDefault();b.setPointerCapture(e.pointerId);pulse.add(k);keys.add(k);b.classList.add('active')};
- const off=e=>{e.preventDefault();keys.delete(k);b.classList.remove('active')};
+ const on=e=>{if(mode!=='playing'||qa)return;e.preventDefault();b.setPointerCapture(e.pointerId);inputs.press('pointer:'+e.pointerId,k);b.classList.add('active')};
+ const off=e=>{e.preventDefault();inputs.release('pointer:'+e.pointerId);b.classList.toggle('active',[...inputs.sources].some(([source,action])=>source.startsWith('pointer:')&&action===k))};
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);b.addEventListener('contextmenu',e=>e.preventDefault())
 }
 const fmt=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');
@@ -73,7 +77,7 @@ function hint(){
  const sw=world.switches.find(s=>!s.active&&Math.abs(p.x-s.x)<90&&Math.abs(p.y-s.y)<92);if(sw)return tr('สวิตช์สีเขียว · กด E เพื่อเปิดประตู','Green switch · Press E to open the gate');
  const t=world.torches.find(s=>s.litUntil<game.t&&Math.abs(p.x-s.x)<115&&Math.abs(p.y-s.y)<90);if(t){const n=world.torches.filter(t=>t.litUntil>game.t).length;return tr('SHIFT จุดไฟ '+n+'/3 ดวง · ให้ครบก่อนดับ','SHIFT · Ignite '+n+'/3 torches before they fade')}
  if(i===0)return tr('ระวังแพลตฟอร์มหลอก · F เปิดไฟ | SHIFT ชูตะเกียง','Beware false ledges · F toggles light | SHIFT raises it');
- if(i===1)return tr('พื้นสีม่วงแตกเมื่อยืนนาน · หลบสไลม์และลาวา','Purple ledges crumble · Avoid slimes and lava');
+ if(i===1)return tr('พื้นแตกร้าวเมื่อยืนนาน · หลบสไลม์และลาวา','Cracked ledges crumble · Avoid slimes and lava');
  if(i===2)return tr('กะจังหวะพื้นเลื่อน · เปิดประตูด้วยสวิตช์ และหลบน้ำ','Time moving platforms · Open gates and avoid water');
  if(i===3){const lit=world.torches.filter(t=>t.litUntil>game.t),gate=world.gates.find(g=>g.kind==='torches');if(lit.length&&!gate.open){const sec=Math.max(0,Math.min(...lit.map(t=>t.litUntil-game.t))).toFixed(1);return tr('ไฟ '+lit.length+'/3 · เหลือ '+sec+' วินาที ก่อนดวงแรกดับ','Torches '+lit.length+'/3 · '+sec+' s until the first fades')}return tr('ใช้ SHIFT ชูไฟเพื่อเผยทางที่ซ่อน · ระวัง Overload','Raise the lantern with SHIFT to reveal hidden paths · Avoid overload')}
  return tr('เดินต่อไป · เก็บความทรงจำ และค้นหาทางออกด้านบน','Keep going · Collect memories and find the exit above');
@@ -97,7 +101,85 @@ function updateHUD(){
  set($('hint'),qa?tr('QA REPLAY · ลำดับอินพุตทดสอบ','QA REPLAY · Recorded input sequence'):hint());
  const attrs=$('game').dataset;attrs.stage=String(i+1);attrs.x=p.x.toFixed(1);attrs.y=p.y.toFixed(1);attrs.grounded=p.ground?'yes':'no';attrs.deaths=String(game.deaths);attrs.mode=mode;attrs.lang=language();
 }
-function renderEnding(){set($('endStats'),tr('เวลา ','Time ')+fmt(game.t)+tr(' · ความทรงจำ ',' · Memories ')+game.hearts.size+'/'+game.world.hearts.length+tr(' · เริ่มใหม่ ',' · Restarts ')+game.deaths+tr(' ครั้ง',''))}
+function scoreLine(r){return tr('เวลา ','Time ')+formatTime(r.seconds)+tr(' · ความทรงจำ ',' · Memories ')+r.hearts+'/'+r.total+tr(' · เริ่มใหม่ ',' · Restarts ')+r.deaths+tr(' ครั้ง','')}
+function renderInviteTarget(){
+ $('inviteTarget').hidden=!sharedTarget;
+ if(sharedTarget)set($('inviteStats'),scoreLine(sharedTarget));
+}
+function renderMottos(){
+ const sel=$('cardMotto'),v=sel.value;
+ for(let i=0;i<MOTTOS.length;i++)sel.options[i].textContent=MOTTOS[i][language()];
+ sel.value=v;
+}
+function status(th,en){set($('shareStatus'),tr(th,en))}
+function hideManual(){const ta=$('manualInvite');ta.hidden=true;ta.value=''}
+function setShareReady(ready){
+ $('saveCard').disabled=!ready;
+ $('shareBtn').disabled=!ready;
+}
+function inviteNow(){return invitation(lastRun,language(),Number($('cardMotto').value),!qa&&$('challengeShare').checked)}
+function renderEnding(){
+ lastRun=runSummary({seconds:game.t,hearts:game.hearts.size,total:game.world.hearts.length,deaths:game.deaths});
+ set($('endStats'),scoreLine(lastRun));
+ set($('replayReason'),lastRun.hearts<lastRun.total?
+  tr('ยังมีความทรงจำอีก '+(lastRun.total-lastRun.hearts)+' ดวงให้ค้นพบ เมื่อพร้อม ลองเดินทางอีกครั้ง','There are '+(lastRun.total-lastRun.hearts)+' more memories to discover, when you are ready.'):
+  tr('คุณค้นพบทุกความทรงจำแล้ว เส้นทางรอบต่อไปอาจเป็นจังหวะใหม่ของคุณ','You found every memory. The next journey can be a rhythm of your own.'));
+ $('challengeResult').hidden=!sharedTarget;
+ if(sharedTarget){
+  set($('challengeResult'),tr('เป้าหมายจากลิงก์: ','Shared target: ')+scoreLine(sharedTarget)+
+   (lastRun.total===sharedTarget.total?tr(' · ทุกเส้นทางมีคุณค่าในแบบของตัวเอง',' · Every journey has value in its own way'):tr(' · จำนวนความทรงจำอาจต่างกันตามเวอร์ชัน',' · Memory totals may differ between versions')));
+ }
+ renderMottos();$('shareBtn').hidden=qa||typeof navigator.share!=='function';$('copyInvite').hidden=qa;$('challengeChoice').hidden=qa;
+ $('manualInvite').setAttribute('aria-label',tr('ข้อความและลิงก์สำหรับคัดลอก','Invitation text and URL to copy'));
+ hideManual();renderCard();
+}
+async function renderCard(){
+ if(!lastRun||mode!=='ending')return;
+ const epoch=++cardEpoch;
+ const r=lastRun,lang=language(),motto=Number($('cardMotto').value);
+ keepsakeBlob=null;setShareReady(false);
+ try{
+  // Match the preview and the downloaded file, including fully loaded Thai glyphs.
+  if(document.fonts)await Promise.all([document.fonts.load('700 46px Thai'),document.fonts.load('24px Thai')]);
+  if(epoch!==cardEpoch||mode!=='ending')return;
+  paintJourneyCard($('shareCanvas'),r,lang,motto,{qa});
+  $('shareCanvas').setAttribute('aria-label',tr('การ์ดผลการเดินทางของคุณ · ','Your journey card · ')+scoreLine(r)+(qa?' · QA REPLAY':''));
+  const blob=await cardBlob($('shareCanvas'));
+  if(epoch!==cardEpoch||mode!=='ending')return;
+  keepsakeBlob=blob;setShareReady(true);
+  if(qa)status('ตัวอย่างจาก QA Replay การแชร์สถิติถูกปิด','QA replay sample. Sharing its results is disabled.');else set($('shareStatus'),'');
+ }catch{if(epoch===cardEpoch){status('สร้างรูปไม่สำเร็จ ยังสามารถคัดลอกคำชวนได้','Image unavailable; you can still copy the invite.');$('shareBtn').disabled=false}}
+}
+$('cardMotto').onchange=()=>{hideManual();renderCard()};
+$('challengeShare').onchange=()=>{hideManual();set($('shareStatus'),'')};
+$('saveCard').onclick=()=>{
+ if(!keepsakeBlob)return;
+ const a=document.createElement('a'),url=URL.createObjectURL(keepsakeBlob);
+ a.href=url;a.download=qa?'MOVE-ON-QA-sample.png':'MOVE-ON-journey.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
+ status('เตรียมไฟล์ PNG แล้ว ตรวจที่รายการดาวน์โหลดของเบราว์เซอร์','PNG prepared. Check your browser’s downloads.');
+};
+async function copyInvite(){
+ if(qa||!lastRun)return;
+ const i=inviteNow(),text=i.text+'\n'+i.url;hideManual();
+ try{if(!navigator.clipboard?.writeText)throw Error('clipboard unavailable');await navigator.clipboard.writeText(text);status('คัดลอกคำชวนและลิงก์แล้ว','Invitation and link copied.')}
+ catch{const box=$('manualInvite');box.value=text;box.hidden=false;box.focus();box.select();status('กดคัดลอกข้อความด้านล่าง เพื่อส่งต่อได้เลย','Select and copy the invitation below.')}
+}
+$('copyInvite').onclick=copyInvite;
+$('shareBtn').onclick=async()=>{
+ if(qa||!lastRun)return;
+ const i=inviteNow(),data={title:'MOVE ON',text:i.text,url:i.url};
+ // Native share must run inside the click gesture; the image was prepared earlier.
+ try{
+  if(typeof navigator.share!=='function'){await copyInvite();return}
+  let attached=false;
+  if(keepsakeBlob&&typeof File==='function'){
+   const file=new File([keepsakeBlob],'MOVE-ON-journey.png',{type:'image/png'});
+   if(navigator.canShare?.({...data,files:[file]})){data.files=[file];attached=true}
+  }
+  await navigator.share(data);
+  status(attached?'เปิดการแชร์การ์ดและลิงก์แล้ว':'เปิดการแชร์ลิงก์แล้ว หากต้องการรูปให้บันทึก PNG แยกต่างหาก',attached?'Card and link passed to the share sheet.':'Link passed to the share sheet. Save the PNG separately if you want the image.');
+ }catch(e){if(e.name==='AbortError'){status('ยกเลิกการแชร์แล้ว','Sharing cancelled.');return}await copyInvite()}
+};
 function end(){show('ending');$('flavorCue').hidden=true;$('storyToast').hidden=true;$('stageFlash').hidden=true;renderEnding();audio.effect('win');renderer.winPulse()}
 function react(ev){
  if(ev.type==='stage'){if(ev.stage!==lastStage)stageFlash(ev.stage)}
@@ -113,7 +195,7 @@ function loop(now){
  if(mode==='playing'){
   acc+=elapsed*(qa?qaSpeed:1);
   while(acc>=DT){
-   const input={};if(qa&&recorded){const run=recorded.frames[ri];if(!run){show('pause');break}for(let b=0;b<recorded.flags.length;b++)input[recorded.flags[b]]=!!(run[0]&(1<<b));if(++rr>=run[1]){ri++;rr=0}}else{for(const k of keys)input[k]=true;for(const k of pulse)input[k]=true}pulse.clear();
+   const input={};if(qa&&recorded){const run=recorded.frames[ri];if(!run){show('pause');break}for(let b=0;b<recorded.flags.length;b++)input[recorded.flags[b]]=!!(run[0]&(1<<b));if(++rr>=run[1]){ri++;rr=0}}else Object.assign(input,inputs.take());
    game.update(DT,input);acc-=DT;for(const ev of game.takeEvents())react(ev);if(mode!=='playing')break
   }
   if(game.p.ground&&Math.abs(game.p.vx)>1&&game.t-footAt>.24){audio.effect('walk');renderer.footstep(game,reduce);footAt=game.t}

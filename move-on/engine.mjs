@@ -1,4 +1,4 @@
-import {W,H,TOP,STAGES,makeWorld} from './levels.mjs?v=3';
+import {W,H,TOP,STAGES,makeWorld} from './levels.mjs?v=4';
 export const DT=1/120,GRAVITY=1640,JUMP=820,SPEED=415,HALF=15,STAND=48,CROUCH=25;
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const near=(a,b,r)=>Math.abs(a-b)<r;

@@ -11,16 +11,32 @@ export const STAGES=[
 // Five hand-authored route grammars, read from the five source silhouettes.
 // A row is center x, top elevation, width, surface, architectural shape.
 const rows=[
- // DENIAL: narrow deceptive islands alternate with broad recovery terraces.
- [[700,230,145,'solid','ruin'],[535,325,128,'solid','ledge'],[350,425,174,'solid','stair'],[145,535,112,'solid','ledge'],[342,620,150,'solid','ruin'],[578,737,96,'solid','ledge'],[745,850,146,'solid','stair'],[505,965,112,'hidden','ledge'],[286,1053,210,'solid','terrace'],[128,1171,105,'solid','ledge'],[331,1266,88,'solid','ledge'],[574,1386,178,'solid','stair'],[705,1518,108,'solid','ruin']],
- // ANGER: jagged hot islands, breaking stones, lava crossings and refuge shelves.
- [[276,95,178,'solid','terrace'],[125,210,100,'break','shard'],[325,320,134,'solid','ruin'],[552,437,101,'break','shard'],[739,527,190,'solid','terrace'],[558,648,200,'solid','terrace'],[315,770,98,'break','shard'],[132,866,142,'solid','ruin'],[332,974,105,'break','shard'],[576,1091,164,'solid','terrace'],[744,1204,87,'break','shard'],[532,1309,146,'solid','ruin'],[276,1428,173,'solid','terrace'],[410,1532,115,'solid','ledge']],
- // BARGAINING: offset rails take the player across shafts, interrupted by paired switch gates.
- [[255,100,177,'solid','terrace'],[143,215,108,'moving','rail'],[337,325,150,'solid','altar'],[573,429,188,'solid','stair'],[730,543,114,'moving','rail'],[541,653,161,'solid','ruin'],[322,757,186,'solid','altar'],[152,866,106,'moving','rail'],[354,978,174,'solid','stair'],[591,1092,104,'moving','rail'],[744,1198,180,'solid','altar'],[534,1311,174,'solid','terrace'],[290,1426,104,'moving','rail'],[455,1536,158,'solid','ruin']],
- // DEPRESSION: the palette and corridors collapse into a composite, with a torch trial.
- [[268,100,158,'solid','ruin'],[135,217,95,'break','shard'],[330,320,156,'solid','altar'],[555,435,104,'moving','rail'],[731,539,136,'solid','ruin'],[519,651,125,'hidden','ledge'],[288,758,174,'solid','altar'],[132,875,95,'break','shard'],[345,985,176,'solid','altar'],[590,1096,106,'moving','rail'],[742,1202,156,'solid','altar'],[531,1315,140,'hidden','ledge'],[275,1422,106,'break','shard'],[427,1534,168,'solid','ruin']],
- // ACCEPTANCE: slower climbing over generous terraced green steps and quiet rests.
- [[645,78,182,'solid','stair'],[749,178,185,'solid','terrace'],[535,270,206,'solid','stair'],[307,354,179,'solid','ledge'],[145,445,225,'solid','terrace'],[310,535,195,'solid','stair'],[555,626,244,'solid','terrace'],[739,713,210,'solid','stair'],[575,807,175,'solid','ledge'],[337,895,205,'solid','stair'],[150,985,235,'solid','terrace'],[309,1075,190,'solid','stair'],[558,1165,216,'solid','terrace'],[735,1255,190,'solid','stair'],[550,1348,180,'solid','ledge'],[333,1435,160,'solid','stair'],[450,1537,242,'solid','terrace']]
+ // DENIAL · first safe traverse, mirrored alcove, then a concealed crossing.
+ // The left-hand memory alcove is an optional detour; a full jump can bypass it.
+ [[700,230,145,'solid','ruin'],[520,325,146,'solid','ledge'],[300,410,165,'solid','stair'],[140,500,128,'solid','ledge'],[325,590,162,'solid','ruin'],[574,710,104,'solid','ledge'],[755,835,152,'solid','stair'],[526,955,130,'hidden','ledge'],[303,1070,208,'solid','terrace'],[125,1180,116,'solid','ledge'],[234,1285,110,'solid','ledge'],[480,1390,170,'solid','stair'],[704,1510,128,'solid','ruin']],
+ // ANGER · first crumble lesson, outward furnace sweep, tight left tower, then return over a second hot gap.
+ [[300,95,180,'solid','terrace'],[120,195,104,'break','shard'],[260,330,146,'solid','ruin'],[510,410,110,'break','shard'],[755,505,192,'solid','terrace'],[600,645,196,'solid','terrace'],[420,785,110,'break','shard'],[185,850,154,'solid','ruin'],[110,1010,105,'break','shard'],[350,1090,178,'solid','terrace'],[615,1170,104,'break','shard'],[770,1320,145,'solid','ruin'],[550,1410,178,'solid','terrace'],[315,1530,124,'solid','ledge']],
+ // BARGAINING · linked rail rooms, three gates read as the boundaries of separate puzzles.
+ [[275,100,178,'solid','terrace'],[145,218,128,'moving','rail'],[330,333,164,'solid','altar'],[555,423,184,'solid','stair'],[711,550,128,'moving','rail'],[548,685,172,'solid','ruin'],[310,780,189,'solid','altar'],[163,893,120,'moving','rail'],[325,995,174,'solid','stair'],[554,1105,122,'moving','rail'],[743,1230,192,'solid','altar'],[529,1340,181,'solid','terrace'],[338,1432,132,'moving','rail'],[550,1550,172,'solid','ruin']],
+ // DEPRESSION · early door, then three static beacon rests around a longer memory/torch circuit.
+ // Hidden crossings sit between beacons, with catch ledges rather than unmarked instant resets.
+ [[268,100,168,'solid','ruin'],[130,215,105,'break','shard'],[326,322,170,'solid','altar'],[547,432,124,'moving','rail'],[739,543,173,'solid','altar'],[509,659,144,'hidden','ledge'],[275,771,172,'solid','terrace'],[125,873,110,'break','shard'],[315,980,182,'solid','altar'],[549,1094,124,'moving','rail'],[742,1190,158,'solid','terrace'],[526,1310,144,'hidden','ledge'],[282,1427,184,'solid','altar'],[440,1534,172,'solid','ruin']],
+ // ACCEPTANCE · wider meadows and deliberate vistas; no damage, no brittle surfaces.
+ [[615,80,218,'solid','stair'],[750,173,190,'solid','terrace'],[575,267,214,'solid','stair'],[347,353,196,'solid','ledge'],[150,444,232,'solid','terrace'],[294,530,213,'solid','stair'],[493,621,250,'solid','terrace'],[729,714,200,'solid','stair'],[738,810,182,'solid','ledge'],[545,896,210,'solid','stair'],[308,986,224,'solid','terrace'],[125,1070,185,'solid','stair'],[322,1163,218,'solid','terrace'],[550,1255,214,'solid','stair'],[735,1345,190,'solid','ledge'],[564,1430,180,'solid','stair'],[450,1535,261,'solid','terrace']]
+];
+// Each side shelf is deliberately placed: a visible recovery path, an alternate climb,
+// or a recessed overlook. No mechanically arbitrary every-other-row filler.
+const pockets=[
+ [[406,483,76,'solid','ledge'],[450,621,86,'solid','ledge'],[691,650,124,'solid','ruin'],[623,876,95,'solid','ledge'],[410,1160,86,'solid','ruin'],[582,1300,96,'solid','ledge']],
+ [[192,280,90,'solid','ledge'],[380,387,83,'solid','ledge'],[659,444,76,'solid','ledge'],[484,715,98,'solid','ruin'],[275,917,84,'solid','ledge'],[684,1120,92,'solid','ledge'],[706,1250,90,'solid','ruin'],[415,1460,116,'solid','ledge']],
+ [[65,160,90,'solid','ledge'],[448,365,96,'solid','ruin'],[643,485,84,'solid','ledge'],[430,729,92,'solid','ledge'],[231,841,84,'solid','ledge'],[445,1038,99,'solid','ledge'],[650,1063,92,'solid','ruin'],[421,1380,90,'solid','ledge']],
+ [[212,254,92,'solid','ledge'],[447,377,94,'solid','ledge'],[630,382,86,'solid','ledge'],[604,608,116,'solid','ledge'],[395,713,100,'solid','ledge'],[219,920,98,'solid','ledge'],[437,1040,98,'solid','ledge'],[625,1248,116,'solid','ledge'],[400,1382,98,'solid','ledge']],
+ [[467,160,125,'solid','ledge'],[464,305,150,'solid','stair'],[456,535,128,'solid','ledge'],[620,685,145,'solid','stair'],[449,955,140,'solid','ledge'],[231,1135,140,'solid','stair'],[441,1240,134,'solid','ledge'],[678,1400,130,'solid','stair']]
+];
+const illusions=[
+ [[170,352,100],[755,957,118],[110,1290,98],[710,1378,100]],[],
+ [],
+ [[740,658,114],[120,990,116],[742,1309,125]],[]
 ];
 export function makeWorld(){
  const platforms=[],routes=[],hazards=[],slimes=[],hearts=[],switches=[],gates=[],torches=[],landmarks=[],beams=[{x:300,y:39,w:150,h:220}],crate={x:563,y:0,w:72,h:62},add=(x,y,w,kind='solid',stage=0,extra={})=>{const p={id:'p'+platforms.length,x,baseX:x,y,w,kind,stage,dx:0,period:3.4,brokenUntil:0,contact:0,shape:'ledge',fakeAt:-10,...extra};platforms.push(p);return p};
@@ -30,28 +46,18 @@ export function makeWorld(){
   const start=lower,route=[start],by=H*i;
   rows[i].forEach(([x,y,w,kind,shape],idx)=>{const p=add(x,by+y,w,kind||'solid',i,{shape,...(kind==='hidden'?{requiresRaise:i===3}:kind==='moving'?{dx:84+(idx%2)*18,period:3.9+idx%3*.45}:{})});route.push(p)});
   const end=add(450,by+H,i===4?280:215,'solid',i===4?4:i+1,{shape:'terrace'});route.push(end);routes.push(route);lower=end;
-  // Secondary platforms act as readable options and recovery ledges, not random filler.
-  // Short bridges, stair fragments, and route clusters mirror the maps' silhouettes.
-  for(let j=2;j<route.length-1;j+=2){
-   const p=route[j],pr=route[j-1],side=p.x>450?104:796,dy=i===4?43:49;
-   if(Math.abs(p.x-side)>180)add(side,p.y-dy,i===4?152:96,i===1?'break':'solid',i,{shape:i===4?'stair':i===1?'shard':'ruin'});
-   // Offset safe footholds below long or narrow jumps, except where the map calls for a hazard.
-   if(Math.abs(p.x-pr.x)>205&&i!==1){const mid=(p.x+pr.x)/2,yy=pr.y+32;add(mid,yy,i===4?126:68,'solid',i,{shape:'ledge'})}
-  }
-  // Motifs mark distinct rooms and transitions.
+  // Recovery shelves, deliberate false ledges and room-defining set pieces.
+  for(const [x,y,w,kind,shape] of pockets[i])add(x,by+y,w,kind,i,{shape});
+  for(const [x,y,w] of illusions[i])add(x,by+y,w,'fake',i,{shape:'ledge'});
   const marks=[['fracture','mirror','veil'],['embers','kiln','scar'],['rail','balance','gate'],['rain','hollow','beacon'],['grove','garden','dawn']][i];
-  [2,7,12].forEach((j,k)=>{const p=route[Math.min(j,route.length-2)];landmarks.push({x:p.x,y:p.y,stage:i,kind:marks[k]})});
-  if(i===0||i===3){
-   for(let j=2;j<route.length-2;j+=3){
-    const p=route[j],pr=route[j-1],x=Math.max(75,Math.min(825,p.x+(p.x>450?-170:170)));
-    if(Math.abs(x-p.x)>120)add(x,p.y+9,105,'fake',i,{shape:'ledge'});
-   }
-  }
+  const markAt=[[3,7,11],[3,6,12],[3,7,11],[5,9,13],[3,9,17]][i];
+  markAt.forEach((j,k)=>{const p=route[Math.min(j,route.length-2)];landmarks.push({x:p.x,y:p.y,stage:i,kind:marks[k]})});
   if(i===1||i===3){
-   for(const j of [5,8,11]){
-    const p=route[j];const x=p.x<450?760:140;
-    const lowerP=add(x,p.y-55,183,'solid',i,{shape:'terrace'});
-    hazards.push({x,y:lowerP.y,w:145,kind:i===1?'lava':'water',stage:i});
+   // Hot pools / flooded recesses are visibly off the main landing surfaces.
+   const pools=i===1?[[125,455],[770,792],[805,1115]]:[[120,490],[782,820],[805,1125]];
+   for(const [x,y] of pools){
+    const lowerP=add(x,by+y,160,'solid',i,{shape:'terrace'});
+    hazards.push({x,y:lowerP.y,w:138,kind:i===1?'lava':'water',stage:i});
    }
    const p=route[6];slimes.push({id:'s'+i+'a',x:p.x-74,baseX:p.x-74,y:p.y,range:24,stage:i,chase:i===3});
    // A hot river or flood at the edge of a main route terrace requires accurate landings;
@@ -69,8 +75,8 @@ export function makeWorld(){
   }
   if(i===3){
    const p=route[3];const g={id:'gate-3-switch',x:p.x,y:p.y+140,kind:'switch',stage:i,open:false};gates.push(g);switches.push({x:p.x,y:p.y+13,gate:g.id,stage:i,active:false});
-   const tg={id:'gate-3-torch',x:route[11].x,y:route[11].y+140,kind:'torches',stage:i,open:false};gates.push(tg);
-   for(const j of [7,9,11]){const p=route[j];torches.push({x:p.x,y:p.y+35,litUntil:0,stage:i,gate:tg.id})}
+   const tg={id:'gate-3-torch',x:route[13].x,y:route[13].y+140,kind:'torches',stage:i,open:false};gates.push(tg);
+   for(const j of [5,9,13]){const p=route[j];torches.push({x:p.x,y:p.y+35,litUntil:0,stage:i,gate:tg.id})}
   }
   let storyTexts=[
     ['บางครั้งสิ่งที่ดูมั่นคงที่สุด อาจไม่มีอยู่จริง','ผมยังพยายามหาทางให้เรื่องของเรากลับมา'],
