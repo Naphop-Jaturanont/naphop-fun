@@ -62,5 +62,8 @@ export function renderLanguage({qa=false,publicMap=false}={}){
  const l=document.getElementById('langSelect');if(l)l.value=lang;
  const attrs=[['#journalBtn','title','ความทรงจำ','Memories'],['#pauseBtn','aria-label','หยุดชั่วคราว','Pause'],['[data-key=left]','aria-label','ซ้าย','Left'],['[data-key=right]','aria-label','ขวา','Right'],['[data-key=down]','aria-label','ก้ม','Crouch'],['[data-key=lamp]','aria-label','เปิดปิดตะเกียง','Toggle lantern'],['[data-key=raise]','aria-label','ชูตะเกียง','Raise lantern'],['[data-key=interact]','aria-label','สวิตช์','Switch'],['[data-key=jump]','aria-label','กระโดด','Jump']];
  for(const [sel,key,th,en] of attrs)document.querySelector(sel)?.setAttribute(key,tr(th,en));
+ const mobileNote=document.querySelector('#mobileControlNote');if(mobileNote)mobileNote.textContent=tr('มือถือ: แตะ ก้ม หรือ ชูไฟ เพื่อสลับเปิด/ปิด กดเดินและกระโดดค้างได้','Phone: Tap Crouch or Raise to toggle. Hold movement and jump buttons.');
+ const touchLabels={left:['ซ้าย','Left'],right:['ขวา','Right'],down:['ก้ม','Crouch'],lamp:['ตะเกียง','Light'],raise:['ชูไฟ','Raise'],interact:['สวิตช์','Switch'],jump:['กระโดด','Jump']};
+ for(const [key,[th,en]] of Object.entries(touchLabels)){const label=document.querySelector('[data-key="'+key+'"] .touch-label');if(label)label.textContent=tr(th,en)}
  if(qa){document.getElementById('startBtn').textContent='QA REPLAY';document.querySelector('.subtitle').textContent=tr('เล่นซ้ำด้วยอินพุตที่บันทึกไว้ · 5 ด่าน · ความเร็ว 4×','Recorded input run · all five stages · 4× speed')}
 }

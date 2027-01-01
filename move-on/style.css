@@ -65,3 +65,52 @@
 @media(max-width:760px){.ending-inner{grid-template-columns:1fr;width:min(100%,460px);gap:24px}.ending-story{text-align:center}.completion-mark{justify-content:center;margin-bottom:14px}.ending h1{font-size:clamp(62px,14vw,85px);margin-bottom:14px}.ending .ending-message{margin:0 auto 18px}.ending .end-stats{padding:11px 0}.ending-replay{justify-content:center}.ending-replay .fill{flex:0 1 auto;width:auto}.share-preview{width:min(100%,268px);min-width:0}.keepsake{padding:15px}.share-actions button{font-size:12px;min-height:44px}.ending{place-items:start center}}
 @media(max-height:550px) and (min-width:761px){.ending-inner{grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:24px;align-items:start}.ending h1{font-size:65px}.share-preview{width:min(100%,170px);min-width:0}.ending .completion-mark{margin:0 0 10px}}
 @media(max-height:500px){.menu .menu-buttons{display:flex;flex-wrap:wrap;width:auto}.menu .menu-buttons button:not(#startBtn),#startBtn{font-size:15px;padding:8px 15px}.menu .subtitle{margin:13px 0 12px}.invite-target{margin:0 0 9px;padding:6px;gap:3px}}
+
+/* V4.1 · two-thumb mobile control ergonomics. Keep the 7 actions, not 7 tiny buttons across. */
+@media (pointer:coarse),(max-width:760px),((max-width:1000px) and (max-height:500px)){
+ .game{--pad-move:clamp(60px,18vw,82px);--pad-action:clamp(46px,13.6vw,58px);--pad-gap:6px;--pad-row:clamp(52px,14vw,58px);--pad-main:clamp(66px,19vw,82px);--pad-zone:calc(var(--pad-row) + var(--pad-main) + var(--pad-gap));--pad-bottom:max(10px,env(safe-area-inset-bottom))}
+ #hud .touch-ctrl{position:absolute;display:flex;justify-content:space-between;align-items:end;gap:8px;bottom:var(--pad-bottom);left:max(9px,env(safe-area-inset-left));right:max(9px,env(safe-area-inset-right));padding:0;pointer-events:none;z-index:7}
+ .dpad,.tools-pad{display:grid;gap:var(--pad-gap);grid-template-rows:var(--pad-row) var(--pad-main);align-items:stretch;justify-items:stretch}
+ .dpad{grid-template-columns:repeat(2,var(--pad-move))}
+ .tools-pad{grid-template-columns:repeat(3,var(--pad-action))}
+ .touch-ctrl button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;width:auto;height:auto;padding:3px 2px;min-width:0;min-height:44px;border:1.5px solid #baa6d7b0;border-radius:14px;background:linear-gradient(160deg,#322343f5,#1b1328f5);box-shadow:0 4px 0 #0a0711bc,0 7px 18px #0006;color:#f9f4ff;touch-action:none;-webkit-tap-highlight-color:transparent;pointer-events:auto;user-select:none;-webkit-user-select:none;transition:background .12s,transform .1s;line-height:1}
+ .touch-ctrl button:focus-visible{outline:3px solid #eedafc;outline-offset:2px}
+ .touch-ctrl .touch-icon{font:700 27px/1 Georgia,serif;display:block}
+ .touch-ctrl .touch-label{font:700 10px/1.1 Thai,Verdana,sans-serif;display:block;white-space:nowrap}
+ .touch-ctrl [data-key=down]{grid-column:1/3;grid-row:1;justify-self:center;width:var(--pad-move)}
+ .touch-ctrl [data-key=left]{grid-column:1;grid-row:2}
+ .touch-ctrl [data-key=right]{grid-column:2;grid-row:2}
+ .touch-ctrl [data-key=lamp]{grid-column:1;grid-row:1}
+ .touch-ctrl [data-key=raise]{grid-column:2;grid-row:1}
+ .touch-ctrl [data-key=interact]{grid-column:3;grid-row:1}
+ .touch-ctrl .tools-pad button:not(.jump) .touch-icon,.touch-ctrl [data-key=down] .touch-icon{font-size:21px}
+ .touch-ctrl .jump{grid-column:1/4;grid-row:2;justify-self:end;width:clamp(96px,30vw,140px);height:var(--pad-main);background:linear-gradient(155deg,#e5ccf7,#ba9bdc);border-color:#f4e4ff;color:#1c102c;border-radius:18px;box-shadow:0 5px 0 #654784,0 9px 20px #0007}
+ .touch-ctrl .jump .touch-icon{font-size:32px}.touch-ctrl .jump .touch-label{font-size:12px}
+ .touch-ctrl button.active,.touch-ctrl button:active{background:#d5bbf1;color:#1c102c;transform:translateY(3px);box-shadow:0 1px 0 #654784}
+ .desktop-controls{display:none}
+ .hint-bar{bottom:calc(var(--pad-bottom) + var(--pad-zone) + 12px);font-size:12px;max-width:calc(100% - 20px);padding:8px 12px;z-index:6;pointer-events:none}
+ .story-toast{bottom:calc(var(--pad-bottom) + var(--pad-zone) + 66px);max-width:calc(100% - 28px);z-index:6}
+ .hud-top{padding:8px max(9px,env(safe-area-inset-right)) 8px max(9px,env(safe-area-inset-left));gap:5px}
+ .hud-actions{gap:3px}.hud-actions button,.hud-actions .utility-btn{min-height:44px;min-width:40px;padding:5px!important}
+ .hud-actions #journalBtn{min-width:49px}
+ .hud-actions #pauseBtn{min-width:44px}
+ .stats{top:62px}.lamp-meter{top:62px}
+}
+@media (max-width:340px){
+ .game{--pad-action:46px;--pad-move:60px;--pad-gap:5px;--pad-row:50px;--pad-main:66px}
+ .touch-ctrl .touch-label{font-size:9px}
+ .hud-actions{gap:2px}.hud-actions button,.hud-actions .utility-btn{min-width:35px;padding:4px!important}
+ .hud-actions #pauseBtn{min-width:44px}.hud-actions #journalBtn{min-width:45px}
+ .height{min-width:32px}.level b{font-size:15px}
+}
+@media ((pointer:coarse) and (orientation:landscape)),((max-width:1000px) and (max-height:500px)){
+ .game{--pad-move:clamp(62px,9vw,84px);--pad-action:clamp(46px,6vw,58px);--pad-row:46px;--pad-main:68px;--pad-gap:6px}
+ #hud .touch-ctrl{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
+ .touch-ctrl .jump{width:clamp(100px,16vw,138px)}
+ .hint-bar{bottom:calc(var(--pad-bottom) + 4px);max-width:clamp(135px,36vw,360px);font-size:11px;text-align:center}
+ .story-toast{bottom:calc(var(--pad-bottom) + 65px);max-width:min(38vw,350px);padding:7px 11px}
+ .story-toast p{font-size:12px;margin:3px 0}
+ .flavor-cue{top:104px;max-width:55vw}
+}
+.mobile-control-note{display:none}
+@media (pointer:coarse),(max-width:760px),((max-width:1000px) and (max-height:500px)){.modal .mobile-control-note{display:block;color:#eadbfa;border:1px solid #9474ad66;border-radius:7px;padding:10px;line-height:1.5;margin:12px 0}}

@@ -1,9 +1,9 @@
 import {InputState} from './input.mjs?v=4';
 import {Game,DT} from './engine.mjs?v=4';
 import {H,TOP,STAGES} from './levels.mjs?v=4';
-import {Renderer} from './render.mjs?v=4';
+import {Renderer} from './render.mjs?v=4.1';
 import {MoveAudio} from './audio.mjs?v=4';
-import {language,chooseLanguage,tr,stageDesc,stageSub,memoryText,renderLanguage} from './i18n.mjs?v=4';
+import {language,chooseLanguage,tr,stageDesc,stageSub,memoryText,renderLanguage} from './i18n.mjs?v=4.1';
 import {MOTTOS,runSummary,formatTime,parseChallenge,invitation,paintJourneyCard,cardBlob} from './share.mjs?v=4';
 const $=id=>document.getElementById(id),canvas=$('scene'),renderer=new Renderer(canvas),audio=new MoveAudio();
 const qa=new URLSearchParams(location.search).get('replay')==='1',qaSpeed=new URLSearchParams(location.search).get('speed')==='1'?1:4,publicMap=document.body.dataset.mapSource==='playable';
@@ -33,7 +33,11 @@ $('musicVolume').oninput=e=>{audio.settings({music:Number(e.target.value)/100});
 $('fxVolume').oninput=e=>{audio.settings({fx:Number(e.target.value)/100});$('fxVal').textContent=e.target.value+'%';persistAudio()};
 $('motionToggle').checked=reduce;$('motionToggle').onchange=e=>{reduce=e.target.checked};
 function syncScene(){audio.setScene(game.stage(),mode==='menu'||mode==='quitScreen'||(mode==='options'&&returnMode==='menu')?'menu':mode)}
-function show(m){mode=m;for(const id of ['menu','pause','options','journal','maps','ending','quitScreen'])$(id).hidden=m!==id;$('hud').hidden=m==='menu'||m==='quitScreen'||m==='ending'||(m==='options'&&returnMode==='menu');inputs.clear();document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('active'));acc=0;$('game').dataset.mode=mode;syncScene();if(m==='playing')canvas.focus({preventScroll:true})}
+const touchMode=()=>matchMedia('(pointer:coarse), (max-width:760px), ((max-width:1000px) and (max-height:500px))').matches;
+const latchKeys=new Set(['down','raise']);
+function syncLatch(k){const b=document.querySelector('[data-key="'+k+'"]');if(!b)return;const on=inputs.sources.has('toggle:'+k);b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));const label=b.querySelector('.touch-label');if(label)label.textContent=k==='down'?(on?tr('ยืน','Stand'):tr('ก้ม','Crouch')):(on?tr('ลดไฟ','Lower'):tr('ชูไฟ','Raise'))}
+function clearLatch(k){inputs.release('toggle:'+k);syncLatch(k)}
+function show(m){mode=m;for(const id of ['menu','pause','options','journal','maps','ending','quitScreen'])$(id).hidden=m!==id;$('hud').hidden=m==='menu'||m==='quitScreen'||m==='ending'||(m==='options'&&returnMode==='menu');inputs.clear();document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('active'));for(const k of latchKeys)syncLatch(k);acc=0;$('game').dataset.mode=mode;syncScene();if(m==='playing')canvas.focus({preventScroll:true})}
 async function start(){
  if(!audio.muted){await audio.unlock();syncAudio()}
  if(qa&&!recorded){try{const r=await fetch('replay.json?v=4');if(!r.ok)throw Error('missing');recorded=await r.json()}catch{document.querySelector('.subtitle').textContent=tr('ไม่พบข้อมูล Replay','Replay unavailable');return}}
@@ -53,7 +57,7 @@ function chooseMap(i){mapIndex=i;const source=!publicMap&&mapSource;const folder
 $('mapActualBtn').onclick=()=>{mapSource=false;chooseMap(mapIndex)};$('mapSourceBtn').onclick=()=>{mapSource=true;chooseMap(mapIndex)};
 STAGES.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>chooseMap(i);$('mapTabs').append(b)});
 $('mapBtn').onclick=()=>{chooseMap(game.stage());show('maps')};$('closeMaps').onclick=()=>show('pause');
-function setLang(value){chooseLanguage(value);renderLanguage({qa,publicMap:publicMap||!mapSource});syncAudio();if(lastStage>=0)$('flashDesc').textContent=stageDesc(STAGES[lastStage],lastStage);if(lastStory)renderStory();if(lastCue)renderCue();if(mode==='journal')fillJournal();if(mode==='ending')renderEnding();renderInviteTarget();updateHUD()}
+function setLang(value){chooseLanguage(value);renderLanguage({qa,publicMap:publicMap||!mapSource});for(const k of latchKeys)syncLatch(k);syncAudio();if(lastStage>=0)$('flashDesc').textContent=stageDesc(STAGES[lastStage],lastStage);if(lastStory)renderStory();if(lastCue)renderCue();if(mode==='journal')fillJournal();if(mode==='ending')renderEnding();renderInviteTarget();updateHUD()}
 for(const id of ['langBtnHud','langBtnMenu','langBtnEnd'])$(id).onclick=()=>setLang(language()==='th'?'en':'th');
 $('langSelect').onchange=e=>setLang(e.target.value);
 window.addEventListener('keydown',e=>{
@@ -65,21 +69,21 @@ window.addEventListener('blur',()=>{inputs.clear();if(mode==='playing')pause()})
 document.addEventListener('visibilitychange',()=>{audio.setHidden(document.hidden);if(document.hidden&&mode==='playing')pause()});
 for(const b of document.querySelectorAll('[data-key]')){
  const k=b.dataset.key;
- const on=e=>{if(mode!=='playing'||qa)return;e.preventDefault();b.setPointerCapture(e.pointerId);inputs.press('pointer:'+e.pointerId,k);b.classList.add('active')};
- const off=e=>{e.preventDefault();inputs.release('pointer:'+e.pointerId);b.classList.toggle('active',[...inputs.sources].some(([source,action])=>source.startsWith('pointer:')&&action===k))};
+ const on=e=>{if(mode!=='playing'||qa)return;e.preventDefault();if(latchKeys.has(k)){if(inputs.sources.has('toggle:'+k))inputs.release('toggle:'+k);else if(k!=='raise'||(game.lamp&&game.cool<=0))inputs.press('toggle:'+k,k);syncLatch(k);return}b.setPointerCapture(e.pointerId);inputs.press('pointer:'+e.pointerId,k);b.classList.add('active')};
+ const off=e=>{e.preventDefault();if(latchKeys.has(k))return;inputs.release('pointer:'+e.pointerId);b.classList.toggle('active',[...inputs.sources].some(([source,action])=>source.startsWith('pointer:')&&action===k))};
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);b.addEventListener('contextmenu',e=>e.preventDefault())
 }
 const fmt=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');
 function hint(){
- const {p,world}=game,i=game.stage();
- if(p.y<225&&i===0){if(p.x<275)return tr('เดิน A / D หรือลูกศร ผ่านช่องด้านหน้า','A / D or arrows · Move toward the passage');if(p.x<473)return tr('กด S / ↓ ค้างไว้ขณะเดิน เพื่อลอดช่องแคบ','Hold S / ↓ while moving to crouch through');if(world.crate.x<652)return tr('เดินดันกล่องไปทางขวาใต้ชานสูง','Push the crate under the high ledge');return tr('SPACE กระโดดขึ้นกล่อง แล้วกระโดดขึ้นชานสูง','SPACE · Jump onto the crate, then onto the high ledge')}
+ const {p,world}=game,i=game.stage(),touch=touchMode();
+ if(p.y<225&&i===0){if(p.x<275)return touch?tr('กด ◀ ▶ เพื่อเดินไปทางช่องด้านหน้า','Hold ◀ ▶ to move toward the passage'):tr('เดิน A / D หรือลูกศร ผ่านช่องด้านหน้า','A / D or arrows · Move toward the passage');if(p.x<473)return touch?tr('แตะ ก้ม หนึ่งครั้ง แล้วกด ▶ เดินลอดช่อง','Tap Crouch once, then hold ▶ to pass through'):tr('กด S / ↓ ค้างไว้ขณะเดิน เพื่อลอดช่องแคบ','Hold S / ↓ while moving to crouch through');if(inputs.sources.has('toggle:down'))return tr('แตะ ยืน เพื่อยกเลิกการก้ม','Tap Stand to stop crouching');if(world.crate.x<652)return tr('เดินดันกล่องไปทางขวาใต้ชานสูง','Push the crate under the high ledge');return touch?tr('กดกระโดดค้างไว้ ขึ้นกล่องแล้วขึ้นชานสูง','Hold Jump to land on the crate, then the high ledge'):tr('SPACE กระโดดขึ้นกล่อง แล้วกระโดดขึ้นชานสูง','SPACE · Jump onto the crate, then onto the high ledge')}
  if(game.cool>0)return tr('ตะเกียงร้อนเกินไป · รอคูลดาวน์ '+game.cool.toFixed(1)+' วินาที','Lantern overloaded · Cooldown '+game.cool.toFixed(1)+' s');
- const sw=world.switches.find(s=>!s.active&&Math.abs(p.x-s.x)<90&&Math.abs(p.y-s.y)<92);if(sw)return tr('สวิตช์สีเขียว · กด E เพื่อเปิดประตู','Green switch · Press E to open the gate');
- const t=world.torches.find(s=>s.litUntil<game.t&&Math.abs(p.x-s.x)<115&&Math.abs(p.y-s.y)<90);if(t){const n=world.torches.filter(t=>t.litUntil>game.t).length;return tr('SHIFT จุดไฟ '+n+'/3 ดวง · ให้ครบก่อนดับ','SHIFT · Ignite '+n+'/3 torches before they fade')}
- if(i===0)return tr('ระวังแพลตฟอร์มหลอก · F เปิดไฟ | SHIFT ชูตะเกียง','Beware false ledges · F toggles light | SHIFT raises it');
+ const sw=world.switches.find(s=>!s.active&&Math.abs(p.x-s.x)<90&&Math.abs(p.y-s.y)<92);if(sw)return touch?tr('แตะ สวิตช์ เพื่อเปิดประตู','Tap Switch to open the gate'):tr('สวิตช์สีเขียว · กด E เพื่อเปิดประตู','Green switch · Press E to open the gate');
+ const t=world.torches.find(s=>s.litUntil<game.t&&Math.abs(p.x-s.x)<115&&Math.abs(p.y-s.y)<90);if(t){const n=world.torches.filter(t=>t.litUntil>game.t).length;return touch?tr('แตะ ชูไฟ · จุดไฟ '+n+'/3 ดวง ก่อนดับ','Tap Raise · Ignite '+n+'/3 torches before they fade'):tr('SHIFT จุดไฟ '+n+'/3 ดวง · ให้ครบก่อนดับ','SHIFT · Ignite '+n+'/3 torches before they fade')}
+ if(i===0)return touch?tr('ระวังพื้นหลอก · แตะ ชูไฟ เพื่อเผยทาง','Beware false ledges · Tap Raise to reveal the path'):tr('ระวังแพลตฟอร์มหลอก · F เปิดไฟ | SHIFT ชูตะเกียง','Beware false ledges · F toggles light | SHIFT raises it');
  if(i===1)return tr('พื้นแตกร้าวเมื่อยืนนาน · หลบสไลม์และลาวา','Cracked ledges crumble · Avoid slimes and lava');
  if(i===2)return tr('กะจังหวะพื้นเลื่อน · เปิดประตูด้วยสวิตช์ และหลบน้ำ','Time moving platforms · Open gates and avoid water');
- if(i===3){const lit=world.torches.filter(t=>t.litUntil>game.t),gate=world.gates.find(g=>g.kind==='torches');if(lit.length&&!gate.open){const sec=Math.max(0,Math.min(...lit.map(t=>t.litUntil-game.t))).toFixed(1);return tr('ไฟ '+lit.length+'/3 · เหลือ '+sec+' วินาที ก่อนดวงแรกดับ','Torches '+lit.length+'/3 · '+sec+' s until the first fades')}return tr('ใช้ SHIFT ชูไฟเพื่อเผยทางที่ซ่อน · ระวัง Overload','Raise the lantern with SHIFT to reveal hidden paths · Avoid overload')}
+ if(i===3){const lit=world.torches.filter(t=>t.litUntil>game.t),gate=world.gates.find(g=>g.kind==='torches');if(lit.length&&!gate.open){const sec=Math.max(0,Math.min(...lit.map(t=>t.litUntil-game.t))).toFixed(1);return tr('ไฟ '+lit.length+'/3 · เหลือ '+sec+' วินาที ก่อนดวงแรกดับ','Torches '+lit.length+'/3 · '+sec+' s until the first fades')}return touch?tr('แตะ ชูไฟ เพื่อเผยทาง · แตะอีกครั้งเพื่อลดไฟ','Tap Raise to reveal hidden paths · Tap again to lower'):tr('ใช้ SHIFT ชูไฟเพื่อเผยทางที่ซ่อน · ระวัง Overload','Raise the lantern with SHIFT to reveal hidden paths · Avoid overload')}
  return tr('เดินต่อไป · เก็บความทรงจำ และค้นหาทางออกด้านบน','Keep going · Collect memories and find the exit above');
 }
 function renderStory(){const msg=lastStory?.heart?memoryText(lastStory.heart):tr('พลาดได้ ยังเริ่มใหม่ได้เสมอ','It is okay to fall. You can always begin again.');set($('storyText'),msg);set($('storyToast').querySelector('span'),lastStory?.heart?tr('♥ ความทรงจำ +1 · ','♥ MEMORY +1 · ')+game.hearts.size+'/'+game.world.hearts.length:tr('↺ เริ่มต้นใหม่','↺ BEGIN AGAIN'))}
@@ -182,6 +186,7 @@ $('shareBtn').onclick=async()=>{
 };
 function end(){show('ending');$('flavorCue').hidden=true;$('storyToast').hidden=true;$('stageFlash').hidden=true;renderEnding();audio.effect('win');renderer.winPulse()}
 function react(ev){
+ if(ev.type==='overload'||(ev.type==='lamp'&&!game.lamp))clearLatch('raise');if(ev.type==='death'){clearLatch('down');clearLatch('raise')}
  if(ev.type==='stage'){if(ev.stage!==lastStage)stageFlash(ev.stage)}
  if(ev.type==='heart'){lastStory=ev;renderStory();$('storyToast').hidden=false;storyTime=4.8;set($('liveStatus'),memoryText(ev.heart));$('journalBtn').classList.remove('pop');void $('journalBtn').offsetWidth;$('journalBtn').classList.add('pop')}
  if(ev.type==='death'){renderer.cam=-210;stageFlash(0);lastStory={death:true};renderStory();$('storyToast').hidden=false;storyTime=3.2;set($('liveStatus'),tr('กลับจุดเริ่มต้น','Returned to the beginning'))}

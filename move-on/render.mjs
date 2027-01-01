@@ -36,7 +36,8 @@ export class Renderer{
   this.menuTime+=dt;this.squash*=Math.pow(.006,dt);this.flash*=Math.pow(.045,dt);this.stageWave*=Math.pow(.026,dt);c.setTransform(d,0,0,d,0,0);
   const sky=c.createLinearGradient(0,0,w*.2,h);sky.addColorStop(0,tint(color.bg,1.22));sky.addColorStop(.65,color.bg);sky.addColorStop(1,'#080912');c.fillStyle=sky;c.fillRect(0,0,w,h);
   const scale=Math.min(w/W,h/475,1.55),vw=w/scale,vh=h/scale,offsetX=(w-W*scale)/2;
-  const target=p.y-vh*.28;
+  const touch=w<=760||(w<=1000&&h<=500)||(typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches);
+  const target=p.y-vh*(touch?(h<=500?.43:.40):.28);
   if(menu)this.cam=-vh*.36;
   else if(Math.abs(target-this.cam)>vh*2.4||reduced)this.cam=target;
   else this.cam+=(target-this.cam)*Math.min(1,dt*7);
