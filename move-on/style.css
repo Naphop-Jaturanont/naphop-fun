@@ -11,3 +11,5 @@
 @media(max-height:500px){.flavor-cue{top:92px;padding:6px 10px}.flavor-cue span{font-size:14px}.flavor-cue small{font-size:10px}.menu-utils{top:6px}.volume{gap:5px}}
 .menu-buttons button:disabled{opacity:.40;cursor:wait;transform:none!important}
 .map-display img{width:min(380px,100%);image-rendering:auto}.map-mode{margin:6px 0 3px}.map-mode button{font-weight:700;border-color:#ab90c0}
+/* Final composition: balanced bilingual closing line, colors resolve to Acceptance. */
+.ending-inner p{max-width:510px;margin-inline:auto;text-wrap:balance}.ending .fill{background:#dce8a9;color:#1a2e1d;border-color:#dce8a9}.ending .fill:hover{background:#eef4cf}.ending #endingMenu{background:#263d29;border-color:#a9bf87;color:#f1f5e7}.ending #endingMenu:hover{background:#3a5239}.ending .kicker{color:#dde4bd}.menu-quote{text-wrap:balance}
