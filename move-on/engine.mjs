@@ -1,13 +1,13 @@
-import {W,H,TOP,STAGES,makeWorld} from './levels.mjs';
+import {W,H,TOP,STAGES,makeWorld} from './levels.mjs?v=3';
 export const DT=1/120,GRAVITY=1640,JUMP=820,SPEED=415,HALF=15,STAND=48,CROUCH=25;
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const near=(a,b,r)=>Math.abs(a-b)<r;
 export class Game{
- constructor(){this.world=makeWorld();this.t=0;this.deaths=0;this.hearts=new Set();this.high=0;this.won=false;this.events=[];this.prev={};this.reset(false)}
+ constructor(){this.world=makeWorld();this.platformById=new Map(this.world.platforms.map(p=>[p.id,p]));this.t=0;this.deaths=0;this.hearts=new Set();this.high=0;this.won=false;this.events=[];this.prev={};this.reset(false)}
  reset(death=true){
-  if(death){this.deaths++;this.events.push({type:'death',reason:this.deathReason||'fall'});}
+  if(death){this.deaths++;this.events.push({type:'death',reason:this.deathReason||'fall',x:this.p?.x,y:this.p?.y});}
   this.p={x:113,y:0,vx:0,vy:0,ground:this.world.platforms[0],crouch:false,face:1,coyote:0.1,buffer:0};
-  this.world.crate.x=563;for(const p of this.world.platforms){p.brokenUntil=0;p.contact=0}for(const g of this.world.gates)g.open=false;for(const s of this.world.switches)s.active=false;for(const t of this.world.torches)t.litUntil=0;
+  this.world.crate.x=563;for(const p of this.world.platforms){p.brokenUntil=0;p.contact=0;p.fakeAt=-10}for(const g of this.world.gates)g.open=false;for(const s of this.world.switches)s.active=false;for(const t of this.world.torches)t.litUntil=0;
   for(const s of this.world.slimes)s.x=s.baseX;
   this.lamp=true;this.raised=false;this.heat=0;this.cool=0;this.won=false;this.events.push({type:'born'})
  }
@@ -53,7 +53,7 @@ export class Game{
    else nx=carryX<box.x?box.x-box.w/2-HALF:box.x+box.w/2+HALF
   }
   p.x=nx;
-  if(p.ground){const g=p.ground,w=g===box?box.w:g.w;if(!this.solid(g)||!near(p.x,g.x,w/2+HALF*.7)){p.ground=null;p.vy=Math.min(p.vy,0)}else p.y=g===box?box.y+box.h:g.y}
+  if(p.ground){const g=p.ground,w=g===box?box.w:g.w;if(!this.solid(g)||!near(p.x,g.x,w/2+HALF*.88)){p.ground=null;p.vy=Math.min(p.vy,0)}else p.y=g===box?box.y+box.h:g.y}
   if(!p.ground){
    p.vy-=GRAVITY*dt;let ny=p.y+p.vy*dt;
    if(p.vy>0){
@@ -61,8 +61,9 @@ export class Game{
     for(const b of this.world.beams)if(p.x+HALF>b.x&&p.x-HALF<b.x+b.w&&p.y+ph<=b.y+1&&ny+ph>=b.y){ny=b.y-ph;p.vy=0}
    }else{
     let land=null,ly=-Infinity;
-    for(const a of this.world.platforms)if(this.solid(a)&&p.y>=a.y-.5&&ny<=a.y&&near(p.x,a.x,a.w/2+HALF*.65)&&a.y>ly){land=a;ly=a.y}
-    if(p.y>=box.y+box.h-.5&&ny<=box.y+box.h&&near(p.x,box.x,box.w/2+HALF*.65)&&box.y+box.h>ly){land=box;ly=box.y+box.h}
+    for(const a of this.world.platforms)if(a.kind==='fake'&&p.y>=a.y-.5&&ny<=a.y&&near(p.x,a.x,a.w/2+HALF*.92)&&this.t-a.fakeAt>1){a.fakeAt=this.t;this.event('fake',{x:p.x,y:a.y,platform:a.id})}
+    for(const a of this.world.platforms)if(this.solid(a)&&p.y>=a.y-.5&&ny<=a.y&&near(p.x,a.x,a.w/2+HALF*.92)&&a.y>ly){land=a;ly=a.y}
+    if(p.y>=box.y+box.h-.5&&ny<=box.y+box.h&&near(p.x,box.x,box.w/2+HALF*.92)&&box.y+box.h>ly){land=box;ly=box.y+box.h}
     if(land){if(p.vy<-130)this.event('land');p.ground=land;p.vy=0;ny=ly}
    }p.y=ny;
   }
@@ -78,6 +79,7 @@ export class Game{
    if(near(p.x,s.x,26)&&p.y<s.y+26&&p.y+ph>s.y+2){this.deathReason='slime';this.prev={...input};this.reset(true);return}
   }
   if(p.y<-70){this.deathReason='fall';this.prev={...input};this.reset(true);return}
+  for(const h of this.world.hearts){const a=this.platformById.get(h.platformId);if(a&&a.kind==='moving')h.x=a.x;}
   for(const h of this.world.hearts)if(!this.hearts.has(h.id)&&near(p.x,h.x,38)&&near(p.y+20,h.y,46)){this.hearts.add(h.id);this.event('heart',{heart:h})}
   if(this.stage()!==oldStage)this.event('stage',{stage:this.stage()});
   this.high=Math.max(this.high,p.y);
